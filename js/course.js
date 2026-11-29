@@ -3,6 +3,7 @@
 import { state, save, runs, fr, dur, pace, isStored } from './store.js';
 import { $, esc, ui, ACTIONS, ICON, sheet, closeSheet, toast, burst } from './ui.js';
 import { render } from './app.js';
+import { stravaOn } from './strava.js';
 
 let live = null; // la course en cours
 let lock = null;
@@ -104,6 +105,9 @@ export function sheetGps() {
   ui.runGoal = goal;
   const voice = s.runVoice !== false;
   let h = '<div class="col"><span class="label violet">Course en direct</span><h1 class="h1">Prêt à courir</h1><span class="small mut">Le GPS mesure ta course. Garde l’app ouverte, l’écran reste allumé.</span></div>';
+  // v80 : avec Strava, la course se mesure même écran éteint ou musique devant, et arrive ici toute seule.
+  h += stravaOn() ? '<button type="button" class="glass card row tap" data-act="strava-open" style="gap:12px;text-align:left"><span class="ico" style="color:#FC5200">' + ICON.run + '</span><span class="col grow" style="gap:2px"><span style="font-weight:700">Tu cours avec Strava ?</span><span class="small mut">Lance-la dans Strava : elle arrivera ici toute seule, même si l’écran s’éteint.</span></span></button>'
+    : '<button type="button" class="glass card row tap" data-act="strava-open" style="gap:12px;text-align:left"><span class="ico" style="color:#FC5200">' + ICON.run + '</span><span class="col grow" style="gap:2px"><span style="font-weight:700">Écoute de la musique en courant ?</span><span class="small mut">Ici, le GPS s’arrête si l’app n’est plus à l’écran. Relie Strava : il mesure tout, et la course arrive ici toute seule.</span></span>' + ICON.chev + '</button>';
   h += '<section class="glass card col" style="gap:12px"><div class="row between"><span class="h2">Le lièvre</span><span class="tag gold">' + paceTxt(hare) + ' /km</span></div>'
     + '<span class="small mut">Il court à allure constante. Reste devant lui.' + (runs().length ? ' Ta meilleure allure : ' + paceTxt(bp) + ' /km.' : '') + (aimPace() ? ' Allure conseillée aujourd’hui : ' + paceTxt(aimPace()) + ' /km (tes 3 dernières courses, 5 s plus vite).' : '') + '</span>'
     + '<div class="row" style="gap:10px"><button type="button" class="stepbtn sm" data-act="hare" data-d="5" aria-label="Plus lent">' + ICON.minus + '</button>'

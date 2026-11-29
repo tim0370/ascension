@@ -35,6 +35,7 @@ import { checkGoals, celebrateGoals, goalRow } from './objectifs.js';
 import { enablePush, disablePush, initPush, pushOn, notifHour, resync, KINDS as NKINDS } from './notif.js';
 import { viewProgress, hevyCard, rankTeaser, checkRankUp, photoDue, loadPhotos, onPhotoDate, radarSvg } from './progress.js';
 import { routeSvg, runRecords, routesAll, fmtTime, runLive } from './course.js';
+import { stravaOn } from './strava.js';
 import { init3d } from './fig3d.js';
 import { viewExos } from './exos.js';
 import { homeCoach, homeTab } from './mascotte.js';
@@ -458,11 +459,11 @@ export function sheetDetail(id) {
   if (!w) return;
   const time = new Date(w.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   sheet('<div class="col"><span class="label">' + dateFr(w.start, true) + ' · ' + time + '</span><h1 class="h1">' + esc(titleOf(w)) + '</h1>'
-    + '<span class="small mut">' + esc(summary(w)) + ' · <span class="gold-text" style="font-weight:600">+' + xpOf(w) + ' XP</span>' + (w.prs ? ' · ' + plural(w.prs, 'record', 'records') : '') + '</span></div>'
+    + '<span class="small mut">' + esc(summary(w)) + ' · <span class="gold-text" style="font-weight:600">+' + xpOf(w) + ' XP</span>' + (w.prs ? ' · ' + plural(w.prs, 'record', 'records') : '') + '</span>' + (w.src === 'strava' ? '<span class="small mut">Enregistrée avec Strava' + (w.sname ? ' · « ' + esc(w.sname) + ' »' : '') + '</span>' : '') + '</div>'
     + '<div class="list">' + w.exercises.map((e) => '<button type="button" class="item" data-act="exo" data-name="' + esc(e.name) + '"><div class="col grow" style="gap:2px"><span style="font-weight:600">' + esc(exoName(e.name)) + (e.sets.some((x) => x.pr) ? ' <span class="gold-text small">· record</span>' : '') + '</span><span class="small mut">'
       + esc(e.name === 'Running' ? e.sets.map((s) => setText(s) + ' · ' + pace(s.d, s.t)).join(', ') : e.sets.map((s) => setText(s, e.name)).join(', ')) + '</span>' + (e.note ? '<span class="small" style="color:var(--gold)">Note : ' + esc(e.note) + '</span>' : '') + '</div>' + ICON.chev + '</button>').join('') + '</div>'
-    + (w.path && w.path.length > 1 ? '<section class="glass card col" style="gap:8px"><span class="label violet">Ton tracé</span>' + routeSvg(w.path) + '<span class="small dim">Départ en vert, arrivée en or. Le tracé reste dans ton téléphone.</span></section>' : '')
-    + (w.splits && w.splits.length ? '<section class="glass card col" style="gap:6px"><span class="label violet">Temps par kilomètre (GPS)</span>' + w.splits.map((x, i) => { const b = Math.min(...w.splits); return '<div class="row between small"><span class="mut">Km ' + (i + 1) + '</span><span class="num"' + (x === b && w.splits.length > 1 ? ' style="color:var(--vert)"' : '') + '>' + Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0') + '</span></div>'; }).join('') + '</section>' : '')
+    + (w.path && w.path.length > 1 ? '<section class="glass card col" style="gap:8px"><span class="label violet">Ton tracé</span>' + routeSvg(w.path) + '<span class="small dim">Départ en vert, arrivée en or.' + (w.src === 'strava' ? '' : ' Le tracé reste dans ton téléphone.') + '</span></section>' : '')
+    + (w.splits && w.splits.length ? '<section class="glass card col" style="gap:6px"><span class="label violet">Temps par kilomètre' + (w.src === 'strava' ? '' : ' (GPS)') + '</span>' + w.splits.map((x, i) => { const b = Math.min(...w.splits); return '<div class="row between small"><span class="mut">Km ' + (i + 1) + '</span><span class="num"' + (x === b && w.splits.length > 1 ? ' style="color:var(--vert)"' : '') + '>' + Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0') + '</span></div>'; }).join('') + '</section>' : '')
     + '<div class="col" style="gap:8px"><span class="label">Ressenti</span><div class="row" id="feel-row">' + feelPills(w) + '</div></div>'
     + '<div class="row"><button type="button" class="pill glass grow" data-act="share" data-id="' + esc(w.id) + '">' + ICON.share + 'Partager</button>'
     + '<button type="button" class="pill glass grow" data-act="copy" data-id="' + esc(w.id) + '" style="color:var(--gold)">' + ICON.copy + 'Pour Claude</button></div>'
@@ -554,6 +555,7 @@ function sheetSettings() {
     srow('set-sub', 'dumbbell', 'Façon de t’entraîner', esc({ full: 'Programme complet', debutant: 'Débutant', libre: 'Sans programme' }[modeNow()]), ' data-k="mode"'),
     srow('set-sub', 'calendar', 'Objectif par semaine', plural(weekGoal(), 'séance', 'séances'), ' data-k="goal"'),
     srow('set-sub', 'timer', 'Repos par défaut', clock(rest), ' data-k="rest"'),
+    srow('strava-open', 'run', 'Strava', stravaOn() ? 'relié' : (state.settings.strava && state.settings.strava.lost ? 'à relier' : 'non relié'), ' data-l2="1"'),
     srow('ia-open', 'bolt', 'Petite IA du coach', { ready: 'prête', dl: iaState().pct + ' %', load: '…', error: 'à refaire' }[iaState().st] || (iaWanted() ? 'activée' : 'à télécharger'), ' data-l2="1"'),
     srow('home-edit', 'home', 'Cartes de l’accueil'),
     srow('set-sub', 'star', 'Fond d’écran', esc((FONDS.find((f) => f[0] === (state.settings.bg || '')) || FONDS[0])[1]), ' data-k="bg"'),
