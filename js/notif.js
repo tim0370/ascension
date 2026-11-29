@@ -10,6 +10,7 @@ import { streak } from './quetes.js';
 import { TYPES, nextType, testDue } from './programme.js';
 import { weekPlan } from './semaine.js';
 import { status as p30Status, dayPlan as p30Day } from './prog30.js';
+import { santeRecent, dayKey } from './sante.js';
 
 export const PUSH = 'https://ascension-push.tim0370.workers.dev';
 const DAY = 864e5;
@@ -32,6 +33,7 @@ export const KINDS = [
   ['p30', 'Programme de 30 jours', 'À ton heure, si le jour du programme n’est pas fait.'],
   ['sunday', 'Semaine pas encore validée', 'Le dimanche à 17 h, s’il te manque une séance ou la course.'],
   ['monday', 'Lundi : ta semaine et ton ombre', 'Le lundi à midi : le bilan de ta semaine et le nouveau défi.'],
+  ['matin', 'Bilan du matin', 'Dès que ton mode Sommeil se coupe (avec le Raccourci Apple Santé), sinon du lundi au jeudi à 7 h 10.'],
 ];
 const kindOn = (k) => !(state.settings.notifOff || {})[k];
 
@@ -100,6 +102,17 @@ export function planItems(withRest) {
     const nextMon = monday > now ? monday : atHour(t0 + (7 - dow) * DAY + 3 * 3600e3, 12);
     items.push({ at: nextMon, title: 'Ta semaine en chiffres', body: 'Ton bilan de la semaine est prêt, et ton ombre a un nouveau défi.', tag: 'monday' });
   }
+  // Bilan du matin : sans le Raccourci Apple Santé (qui l'envoie pile au réveil), du lundi au jeudi à 7 h 10.
+  if (kindOn('matin') && !santeRecent()) {
+    for (let k = 0; k < 8; k++) {
+      const d0 = t0 + k * DAY + 3 * 3600e3, wd = new Date(d0).getDay();
+      if (wd < 1 || wd > 4) continue;
+      const at = new Date(d0); at.setHours(7, 10, 0, 0);
+      if (at.getTime() <= now) continue;
+      if (k === 0 && (state.checkins || {})[dayKey(now)]) continue;
+      items.push({ at: at.getTime(), title: 'Bilan du matin', body: 'Ta nuit, puis 3 touchers. 10 secondes.', tag: 'matin' });
+    }
+  }
   return items.sort((x, y) => x.at - y.at).slice(0, 28);
 }
 
@@ -130,6 +143,8 @@ async function subscribe() {
   const { key } = await (await fetch(PUSH + '/key')).json();
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+  // v83 : même identifiant que le Raccourci Apple Santé, pour que le serveur puisse envoyer le rappel du matin.
+  if (!state.settings.pushId && state.settings.sante && state.settings.sante.id) state.settings.pushId = state.settings.sante.id;
   if (!state.settings.pushId) state.settings.pushId = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(36).padStart(2, '0')).join('').slice(0, 20);
   const r = await post('/sub', { sub: sub.toJSON() });
   if (!r.ok) throw new Error('sub');

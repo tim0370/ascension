@@ -37,6 +37,7 @@ import { viewProgress, hevyCard, rankTeaser, checkRankUp, photoDue, loadPhotos, 
 import { routeSvg, runDetailHtml, viewCourse } from './course.js';
 import { stravaOn } from './strava.js';
 import { cloudOn, cloudFresh } from './sauvegarde.js';
+import { santeOn } from './sante.js';
 import { init3d } from './fig3d.js';
 import { viewExos } from './exos.js';
 import { homeCoach, homeTab } from './mascotte.js';
@@ -80,7 +81,7 @@ function formeTile() {
   const f = forme(todayList()), am = !f.ci && new Date().getHours() < 14;
   return '<button type="button" class="glass card htile tap tint t-teal" data-act="' + (am ? 'checkin' : 'forme') + '"><span class="label violet">Forme</span>'
     + '<div class="row" style="gap:10px;align-items:center">' + formeRing(f, 48) + '<span class="htv">' + esc(am ? 'Bilan à faire' : f.word) + '</span></div>'
-    + '<span class="small mut">' + (am ? '1 min 30 le matin' : f.est ? 'Estimée' : 'D’après ton bilan') + '</span></button>';
+    + '<span class="small mut">' + (am ? '10 secondes' : f.est ? 'Estimée' : 'D’après ton bilan') + '</span></button>';
 }
 function weekTile() {
   const P = weekPlan(), today = P.days.find((d) => d.today);
@@ -238,7 +239,7 @@ const GUIDE = [
     ['', 'Figures', '9 figures (équilibre, corbeau, L-sit, planche…) en étapes, avec un chrono de tenue. Les étapes réussies font monter ta ceinture, de blanche à noire.'],
   ]],
   ['Être guidé', [
-    ['checkin', 'Bilan du matin et forme', 'Environ 1 min 30 le matin : heures de sommeil, courbatures, énergie, stress, pouls au repos (le doigt sur la caméra de derrière, 60 s) et test de réaction (20 s). Après 7 matins, tout est comparé à ta propre moyenne, et le score apprend tout seul ce qui annonce tes bonnes séances (fiabilité affichée).'],
+    ['checkin', 'Bilan du matin et forme', 'Un seul écran, environ 10 secondes : ta nuit (remplie toute seule par Apple Santé si le Raccourci est en place, Réglages, Apple Santé), puis courbatures, énergie et stress en une touche. En option : pouls au repos (le doigt sur la caméra de derrière, 60 s) et test de réaction (20 s). Après 7 matins, tout est comparé à ta propre moyenne, et le score apprend tout seul ce qui annonce tes bonnes séances (fiabilité affichée).'],
     ['forme', 'Charge et ce qui te réussit', 'Ta charge des 8 dernières semaines, la semaine légère conseillée quand il faut, et ce qui te fait mieux performer (heure, repos, sommeil).'],
     ['pain', 'Signaler une douleur', 'Épaules, poignets, genoux… pendant 7 jours, tes séances évitent les exercices qui la sollicitent.'],
     ['ia-open', 'La petite IA du coach', 'À télécharger une fois (en Wi-Fi) depuis les Réglages ou le coach : elle aide le coach à comprendre tes questions écrites comme tu parles, avec des fautes ou des abréviations. Elle reste dans ton téléphone et marche sans internet ; les réponses sont toujours calculées sur tes séances. Les questions qu’il ne comprend pas sont envoyées (le texte seul) pour qu’on ajoute des exemples : tu peux le couper.'],
@@ -527,6 +528,7 @@ function sheetSettings() {
     srow('set-sub', 'dumbbell', 'Façon de t’entraîner', esc({ full: 'Programme complet', debutant: 'Débutant', libre: 'Sans programme' }[modeNow()]), ' data-k="mode"'),
     srow('set-sub', 'calendar', 'Objectif par semaine', plural(weekGoal(), 'séance', 'séances'), ' data-k="goal"'),
     srow('set-sub', 'timer', 'Repos par défaut', clock(rest), ' data-k="rest"'),
+    srow('sante-open', 'heart', 'Apple Santé', santeOn() ? 'relié' : 'non relié', ' data-l2="1"'),
     srow('strava-open', 'run', 'Strava', stravaOn() ? 'relié' : (state.settings.strava && state.settings.strava.lost ? 'à relier' : 'non relié'), ' data-l2="1"'),
     srow('ia-open', 'bolt', 'Petite IA du coach', { ready: 'prête', dl: iaState().pct + ' %', load: '…', error: 'à refaire' }[iaState().st] || (iaWanted() ? 'activée' : 'à télécharger'), ' data-l2="1"'),
     srow('home-edit', 'home', 'Cartes de l’accueil'),
@@ -1261,4 +1263,10 @@ Object.assign(ACTIONS, {
 try { init3d(); } catch (e) {}
 // Petite IA du coach : chargée en fond si elle a été téléchargée ; envoi du carnet des questions mal comprises.
 try { iaWarm(); setTimeout(() => iaSend(true), 4000); document.addEventListener('visibilitychange', () => { if (!document.hidden) iaSend(true); }); } catch (e) { console.error(e); }
+// v83 : la notification « Bilan du matin » ouvre directement le bilan.
+try {
+  const openCi = () => { if (!state.active) setTimeout(() => ACTIONS.checkin(), 300); };
+  if (location.hash === '#checkin') { history.replaceState(null, '', location.pathname + location.search); openCi(); }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.go === 'checkin') openCi(); });
+} catch (e) { console.error(e); }
 window.__ascOk = true;

@@ -905,6 +905,11 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 83, items: [
+    'Bilan du matin en un seul écran : ta nuit, puis courbatures, énergie et stress en une touche chacun. 10 secondes. Pouls et réaction deviennent des options.',
+    'Apple Santé : un Raccourci de ton iPhone remplit ta nuit et tes pas tout seul quand ton mode Sommeil se coupe, et le rappel du bilan arrive pile à ton réveil (Réglages, Apple Santé).',
+    'Toucher la notification du matin ouvre directement le bilan, et l’app compte tes matins de suite.',
+  ] },
   { v: 82, items: [
     'Sauvegarde automatique : une fois par jour, une copie chiffrée de tes séances, records et réglages part toute seule. Si tu perds ou changes de téléphone, tu récupères tout avec ton code (Réglages, Sauvegarde automatique). Garde une capture de ton code.',
     'Ce que tu utilises : l’app compte, dans le téléphone seulement, les écrans et boutons que tu ouvres. Dans 3 semaines, Réglages, « Ce que tu utilises » montre ce qui ne sert jamais : on fera le tri.',

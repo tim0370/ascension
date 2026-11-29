@@ -1573,3 +1573,15 @@ html.light .rnorth { background: rgba(255, 255, 255, 0.85); }
 /* v82 : code de sauvegarde */
 .ccode { font-size: 24px; letter-spacing: 1.5px; color: var(--txt); text-align: center; word-break: break-all; user-select: all; -webkit-user-select: all; }
 @media (max-width: 360px) { .ccode { font-size: 20px; letter-spacing: 1px; } }
+
+/* v83 : bilan du matin en un écran */
+.cirow { display: flex; flex-direction: column; gap: 10px; }
+.cidots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.cid { height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--surf2); cursor: pointer; position: relative; transition: transform 0.15s var(--ease), background 0.15s, border-color 0.15s; }
+.cid::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 999px; background: var(--c); opacity: 0.55; transition: transform 0.15s var(--ease), opacity 0.15s; }
+.cid:active { transform: scale(0.94); }
+.cid.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); }
+.cid.on::after { opacity: 1; transform: scale(1.35); }
+.cid.c1 { --c: #FF5A6E; } .cid.c2 { --c: #FF8A4C; } .cid.c3 { --c: #FFB03B; } .cid.c4 { --c: #9ADB6A; } .cid.c5 { --c: #3FD69B; }
+.tag.santetag { background: rgba(255, 90, 110, 0.15); color: #FF7A8A; }
+html.light .cid { background: #fff; }

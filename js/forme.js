@@ -1,11 +1,12 @@
-// Ta forme du jour, façon montre de sport mais sans montre : un bilan du matin en 4 touches
-// (sommeil, courbatures, énergie, stress), mélangé à la fatigue de tes muscles et à ta charge d'entraînement.
+// Ta forme du jour, façon montre de sport mais sans montre : un bilan du matin en un écran
+// (la nuit, remplie par Apple Santé si le Raccourci est en place, puis courbatures, énergie, stress), mélangé à la fatigue de tes muscles et à ta charge d'entraînement.
 // Chaque point du score est expliqué. Aussi : la charge des semaines, les douleurs signalées
 // (le programme évite alors les exercices qui les sollicitent) et « ce qui te réussit », lu dans ton historique.
 import { EXOS } from './data.js';
 import { state, save, sorted, exoName } from './store.js';
 import { bodyStats, musclesOf, ZONES } from './corps.js';
 import { $, esc, plural, ACTIONS, ICON, sheet, closeBtn, toast } from './ui.js';
+import { santeToday, santeOn } from './sante.js';
 import { pulseHtml, startPulse, stopPulse, wristHtml, startWrist, stopWrist, reactHtml, startReaction, stopReaction, median } from './mesure.js';
 
 const DAY = 864e5;
@@ -29,77 +30,118 @@ export const CI = [
 export function checkin(ms) { return (state.checkins || {})[dayKey(ms || Date.now())] || null; }
 const ciList = () => Object.entries(state.checkins || {}).map(([k, v]) => Object.assign({ k }, v)).sort((a, b) => (a.k < b.k ? 1 : -1));
 
-// Le bilan en 6 étapes (environ 1 min 30) : heures de sommeil, 3 ressentis en une touche, pouls au repos (60 s), réaction (20 s).
-// Pouls et réaction sont des mesures, pas des impressions : comparés à TA moyenne, ils trahissent la fatigue.
-const STEPS = ['sleep', 'c', 'e', 'x', 'pulse', 'react'];
+// Le bilan en UN écran (v83, environ 10 secondes) : la nuit, déjà remplie par Apple Santé quand le Raccourci est en place
+// (sinon d'après tes derniers matins), puis 3 ressentis en une touche chacun. Pouls (60 s) et réaction (20 s) sont en option :
+// ce sont des mesures, pas des impressions, et comparées à TA moyenne elles trahissent la fatigue.
 const hm = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
 export function sleepHours(bed, wake) {
   const a = hm(bed), b = hm(wake);
   if (a === null || b === null) return null;
   let d = b - a;
   if (d <= 0) d += 1440;
-  return Math.round((d / 60) * 4) / 4;
+  return Math.round(d / 5) / 12; // à 5 minutes près
 }
 const hTxt = (h) => Math.floor(h) + ' h' + (h % 1 ? ' ' + String(Math.round((h % 1) * 60)).padStart(2, '0') : '');
 const sFromH = (h) => (h < 5 ? 1 : h < 6 ? 2 : h < 7 ? 3 : h < 8 ? 4 : 5);
+const SHORT = { c: ['Très fortes', 'Fortes', 'Un peu', 'Presque pas', 'Aucune'], e: ['À plat', 'Faible', 'Normale', 'Bonne', 'Au top'], x: ['Très stressé', 'Stressé', 'Normal', 'Calme', 'Très calme'] };
+
+// Matins de suite avec un bilan (aujourd'hui pas encore fait ne casse rien).
+export function ciStreak() {
+  const C = state.checkins || {};
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  if (!C[dayKey(d.getTime())]) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (C[dayKey(d.getTime())]) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
 
 let draft = null;
-function stepHead(i, q) {
-  return '<div class="col" style="gap:6px"><span class="label violet">Bilan du matin · ' + (i + 1) + ' sur ' + STEPS.length + '</span><h1 class="h1">' + q + '</h1></div>'
-    + '<div class="seg" aria-hidden="true">' + STEPS.map((_, j) => '<i class="' + (j <= i ? 'on' : '') + '"></i>').join('') + '</div>';
+// Heures proposées : ce que tu as déjà mis, puis Apple Santé, puis le même jour de la semaine dernière, puis ton dernier matin.
+function guessNight() {
+  const today = checkin() || {};
+  if (draft.bed && draft.wake) return { bed: draft.bed, wake: draft.wake, src: draft.src };
+  if (today.bed && today.wake) return { bed: today.bed, wake: today.wake, src: today.src };
+  const L = ciList().filter((x) => x.bed && x.wake);
+  const wd = new Date().getDay();
+  const same = L.find((x) => new Date(x.k + 'T12:00:00').getDay() === wd) || L[0] || {};
+  const sa = santeToday();
+  if (sa && sa.wake) return { bed: sa.bed || same.bed || '23:00', wake: sa.wake, src: 'sante' };
+  return { bed: same.bed || '23:00', wake: same.wake || '07:00', src: '' };
 }
-const backBtn = (i) => (i ? '<button type="button" class="pill sm glass wide" data-act="ci-back" data-i="' + (i - 1) + '">Retour</button>' : '');
+function readNight() {
+  const b = $('ci-bed'), w = $('ci-wake');
+  if (!b || !w) return;
+  if (b.value !== draft.bed || w.value !== draft.wake) { if (draft.bed) draft.src = ''; draft.bed = b.value; draft.wake = w.value; }
+}
+function rowHtml(k) {
+  const Q = CI.find((q) => q.k === k), v = draft[k];
+  return '<div class="cirow" data-k="' + k + '"><div class="row" style="justify-content:space-between;gap:8px"><span style="font-weight:700">' + Q.name + '</span><span class="small ' + (v ? '' : 'mut') + '" id="ci-l-' + k + '">' + (v ? SHORT[k][v - 1] : 'Touche une note') + '</span></div>'
+    + '<div class="cidots">' + [1, 2, 3, 4, 5].map((n) => '<button type="button" class="cid c' + n + (v === n ? ' on' : '') + '" data-act="ci" data-k="' + k + '" data-v="' + n + '" aria-label="' + Q.name + ' : ' + SHORT[k][n - 1] + '"></button>').join('') + '</div></div>';
+}
 function sheetCheckin(step) {
-  const i = step || 0;
-  const k = STEPS[i];
   draft = draft || {};
   stopPulse(); stopWrist(); stopReaction();
+  const k = typeof step === 'string' ? step : '';
   let h;
-  if (k === 'sleep') {
-    const last = ciList().find((x) => x.bed) || {};
-    const bed = draft.bed || last.bed || '23:00', wake = draft.wake || last.wake || '07:00';
-    h = stepHead(i, 'Ta nuit')
-      + '<div class="ci-times"><label class="col" style="gap:6px"><span class="label">Couché à</span><input type="time" class="textin bigtime" id="ci-bed" value="' + bed + '"></label>'
-      + '<label class="col" style="gap:6px"><span class="label">Levé à</span><input type="time" class="textin bigtime" id="ci-wake" value="' + wake + '"></label></div>'
-      + '<section class="glass card col center" style="gap:2px;padding:16px"><span class="num" id="ci-h" style="font-size:40px;line-height:1">' + hTxt(sleepHours(bed, wake) || 0) + '</span><span class="small mut" id="ci-hs">de sommeil</span></section>'
-      + '<button type="button" class="pill gold-btn wide big" data-act="ci-sleep">Suivant</button>'
-      + '<span class="small mut">L’heure où tu t’es endormi à peu près, pas celle où tu as posé ton téléphone. À ton âge, il faut 8 à 10 h pour bien récupérer.</span>';
-  } else if (k === 'pulse') {
-    h = stepHead(i, 'Ton pouls au repos') + '<div id="ci-pz">' + (draft.wrist ? wristHtml() : pulseHtml()) + '</div>'
+  if (k === 'pulse') {
+    h = '<div class="col" style="gap:6px"><span class="label violet">Bilan du matin · en option</span><h1 class="h1">Ton pouls au repos</h1></div><div id="ci-pz">' + (draft.wrist ? wristHtml() : pulseHtml()) + '</div>'
       + (draft.wrist ? '' : '<span class="small mut">60 secondes, assis, sans bouger. Le flash s’allume si ton téléphone le permet ; sinon mets-toi face à une lampe ou une fenêtre.</span>')
-      + '<div class="row"><button type="button" class="pill glass grow" data-act="ci-skip" data-i="' + i + '">Passer</button><button type="button" class="pill glass grow" data-act="ci-wrist">' + (draft.wrist ? 'Avec la caméra' : 'Au poignet') + '</button></div>' + backBtn(i);
+      + '<div class="row"><button type="button" class="pill glass grow" data-act="ci-main">Retour au bilan</button><button type="button" class="pill glass grow" data-act="ci-wrist">' + (draft.wrist ? 'Avec la caméra' : 'Au poignet') + '</button></div>';
   } else if (k === 'react') {
-    h = stepHead(i, 'Ta réaction') + reactHtml()
+    h = '<div class="col" style="gap:6px"><span class="label violet">Bilan du matin · en option</span><h1 class="h1">Ta réaction</h1></div>' + reactHtml()
       + '<span class="small mut">20 secondes. Quand tu es fatigué, ton cerveau répond plus lentement que d’habitude, même si tu ne le sens pas.</span>'
-      + '<div class="row"><button type="button" class="pill glass grow" data-act="ci-skip" data-i="' + i + '">Passer</button></div>' + backBtn(i);
+      + '<button type="button" class="pill glass wide" data-act="ci-main">Retour au bilan</button>';
   } else {
-    const Q = CI.find((q) => q.k === k);
-    h = stepHead(i, Q.q)
-      + '<div class="col" style="gap:10px">' + Q.o.map((o, v) => '<button type="button" class="ciopt glass' + (draft[k] === v + 1 ? ' on' : '') + '" data-act="ci" data-i="' + i + '" data-v="' + (v + 1) + '"><span class="cidot c' + (v + 1) + '"></span><span class="grow">' + o + '</span></button>').join('') + '</div>' + backBtn(i);
+    const n = guessNight();
+    Object.assign(draft, { bed: n.bed, wake: n.wake, src: n.src });
+    const sa = santeToday(), hrs = sleepHours(n.bed, n.wake);
+    const st = ciStreak(), done = !!checkin();
+    const today = checkin() || {};
+    for (const q of ['c', 'e', 'x']) if (!draft[q] && today[q]) draft[q] = today[q];
+    if (!draft.hr && today.hr) { draft.hr = today.hr; draft.hrq = today.hrq; draft.hrm = today.hrm; }
+    if (!draft.rt && today.rt) draft.rt = today.rt;
+    h = '<div class="col" style="gap:6px"><span class="label violet">Bilan du matin' + (st >= 2 ? ' · ' + st + ' matins de suite' : '') + '</span><h1 class="h1">' + (done ? 'Ton bilan de ce matin' : 'Comment ça va ce matin ?') + '</h1></div>'
+      + '<section class="glass card col" style="gap:12px"><div class="row" style="justify-content:space-between;gap:8px"><span style="font-weight:700">Ta nuit</span>' + (n.src === 'sante' ? '<span class="tag santetag">Apple Santé</span>' : '<span class="small mut">à corriger si besoin</span>') + '</div>'
+      + '<div class="ci-times"><label class="col" style="gap:6px"><span class="label">Couché à</span><input type="time" class="textin bigtime" id="ci-bed" value="' + esc(n.bed) + '"></label>'
+      + '<label class="col" style="gap:6px"><span class="label">Levé à</span><input type="time" class="textin bigtime" id="ci-wake" value="' + esc(n.wake) + '"></label></div>'
+      + '<div class="row" style="justify-content:space-between;gap:8px;align-items:baseline"><span><span class="num" id="ci-h" style="font-size:30px">' + (hrs === null ? '–' : hTxt(hrs)) + '</span> <span class="small mut" id="ci-hs">de sommeil</span></span>'
+      + (sa && sa.pas != null ? '<span class="small mut">Hier : ' + sa.pas.toLocaleString('fr-FR') + ' pas</span>' : '') + '</div></section>'
+      + '<section class="glass card col" style="gap:16px">' + ['c', 'e', 'x'].map(rowHtml).join('') + '</section>'
+      + '<button type="button" class="pill gold-btn wide big" data-act="ci-save">' + (done ? 'Mettre à jour' : 'Valider') + '</button>'
+      + '<div class="row"><button type="button" class="pill sm glass grow" data-act="ci-go" data-k="pulse">' + (draft.hr ? 'Pouls : ' + draft.hr + ' bpm' : 'Pouls · 1 min') + '</button><button type="button" class="pill sm glass grow" data-act="ci-go" data-k="react">' + (draft.rt ? 'Réaction : ' + draft.rt + ' ms' : 'Réaction · 20 s') + '</button></div>'
+      + (santeOn() ? '' : '<button type="button" class="slink" data-act="sante-open" data-l2="1">Remplir ta nuit tout seul avec Apple Santé</button>')
+      + '<span class="small mut">Pouls et réaction sont en option : ils rendent le score plus juste les jours où tu as le temps.</span>';
   }
-  sheet(h, 1, k === 'pulse' || k === 'react' ? 'full' : '');
+  sheet(h, 1, k ? 'full' : '');
   if (k === 'pulse' && !draft.wrist) startPulse((r) => {
-    if (r) { draft.hr = r.bpm; draft.hrq = r.q; draft.hrm = 'cam'; toast(r.bpm + ' battements par minute'); sheetCheckin(i + 1); }
-    else { const st = $('pl-st'); if (st) st.textContent = 'Mesure pas assez nette. Réessaie sans bouger, ou prends ton pouls au poignet.'; const z = $('ci-pz'); if (z) z.insertAdjacentHTML('beforeend', '<button type="button" class="pill gold-btn wide" data-act="ci-retry" data-i="' + i + '">Réessayer</button>'); }
+    if (r) { draft.hr = r.bpm; draft.hrq = r.q; draft.hrm = 'cam'; toast(r.bpm + ' battements par minute'); sheetCheckin(); }
+    else { const st = $('pl-st'); if (st) st.textContent = 'Mesure pas assez nette. Réessaie sans bouger, ou prends ton pouls au poignet.'; const z = $('ci-pz'); if (z) z.insertAdjacentHTML('beforeend', '<button type="button" class="pill gold-btn wide" data-act="ci-go" data-k="pulse">Réessayer</button>'); }
   });
-  if (k === 'react') startReaction((r) => { if (r) { draft.rt = r.ms; setTimeout(() => saveCheckin(), 1200); } else setTimeout(() => { if ($('rt-z')) sheetCheckin(i); }, 1800); });
+  if (k === 'react') startReaction((r) => { if (r) { draft.rt = r.ms; setTimeout(() => { if ($('rt-z')) sheetCheckin(); }, 1200); } else setTimeout(() => { if ($('rt-z')) sheetCheckin('react'); }, 1800); });
 }
 document.addEventListener('input', (ev) => {
   if (ev.target.id !== 'ci-bed' && ev.target.id !== 'ci-wake') return;
   const h = sleepHours($('ci-bed').value, $('ci-wake').value);
   $('ci-h').textContent = h === null ? '–' : hTxt(h);
   $('ci-hs').textContent = h !== null && (h < 3 || h > 13) ? 'vérifie les heures' : 'de sommeil';
+  const t = document.querySelector('.santetag');
+  if (t) t.outerHTML = '<span class="small mut">corrigé par toi</span>';
 });
 
 function saveCheckin() {
   if (!draft) return;
   stopPulse(); stopWrist(); stopReaction();
+  readNight();
+  const h = sleepHours(draft.bed, draft.wake);
+  if (h === null || h < 2 || h > 14) { toast('Vérifie tes heures de coucher et de lever'); return; }
+  const miss = ['c', 'e', 'x'].find((k) => !draft[k]);
+  if (miss) { toast('Touche une note pour : ' + CI.find((q) => q.k === miss).name.toLowerCase()); return; }
   const prev = checkin() || {};
-  const c = Object.assign({ at: Date.now() }, draft);
+  const c = Object.assign({ at: prev.at || Date.now() }, draft, { h, s: sFromH(h) });
   delete c.wrist;
-  if (!c.c || !c.e || !c.x) { sheetCheckin(STEPS.findIndex((k) => !c[k])); return; }
-  if (prev.hr && !c.hr) { c.hr = prev.hr; c.hrq = prev.hrq; c.hrm = prev.hrm; } // refaire le bilan garde la mesure déjà faite
-  if (prev.rt && !c.rt) c.rt = prev.rt;
+  if (!c.src) delete c.src;
+  const sa = santeToday();
+  if (sa && sa.pas != null) c.pas = sa.pas;
   state.checkins = state.checkins || {};
   const key = dayKey(Date.now());
   state.checkins[key] = c;
@@ -112,6 +154,8 @@ function saveCheckin() {
   while (keys.length > 400) delete state.checkins[keys.shift()];
   save();
   draft = null;
+  const st = ciStreak();
+  if (st >= 3 && !prev.at) toast(st + ' matins de suite', true);
   rerender();
   openForme();
 }
@@ -325,7 +369,7 @@ export function formeCard(list) {
     const am = new Date().getHours() < 14;
     return '<section class="glass card formecard tap tint t-teal" role="button" tabindex="0" data-act="' + (am ? 'checkin' : 'forme') + '"><div class="row" style="gap:14px;align-items:center">' + formeRing(f, 58)
       + '<div class="col grow" style="gap:2px;min-width:0"><span class="label violet">Forme estimée</span>'
-      + (am ? '<span style="font-weight:700">Fais ton bilan du matin</span><span class="small mut">1 min 30 : sommeil, pouls, réaction. Un vrai score, pas une estimation.</span>'
+      + (am ? '<span style="font-weight:700">Fais ton bilan du matin</span><span class="small mut">10 secondes : ta nuit et 3 touchers. Un vrai score, pas une estimation.</span>'
         : '<span class="small" style="color:var(--soft)">' + esc(f.advice) + '</span>')
       + '</div>' + ICON.chev + '</div></section>';
   }
@@ -478,29 +522,26 @@ export function reussites() {
 }
 
 Object.assign(ACTIONS, {
-  checkin: () => { draft = {}; sheetCheckin(0); },
-  'ci-back': (el) => sheetCheckin(+el.dataset.i),
-  'ci-sleep': () => {
-    const bed = $('ci-bed').value, wake = $('ci-wake').value, h = sleepHours(bed, wake);
-    if (h === null || h < 2 || h > 14) { toast('Vérifie tes heures de coucher et de lever'); return; }
-    Object.assign(draft, { bed, wake, h, s: sFromH(h) });
-    sheetCheckin(1);
-  },
+  checkin: () => { draft = {}; sheetCheckin(); import('./sante.js').then((m) => m.santeSync().then((ch) => { if (ch && draft && $('ci-bed') && !checkin()) { draft.bed = draft.wake = ''; sheetCheckin(); } })); },
+  'ci-main': () => sheetCheckin(),
+  'ci-save': () => saveCheckin(),
+  'ci-go': (el) => { readNight(); sheetCheckin(el.dataset.k); },
+  // Une touche = la note, sans redessiner (les heures tapées restent).
   ci: (el) => {
-    const i = +el.dataset.i;
-    draft[STEPS[i]] = +el.dataset.v;
-    sheetCheckin(i + 1);
+    const k = el.dataset.k, v = +el.dataset.v;
+    draft[k] = v;
+    el.parentNode.querySelectorAll('.cid').forEach((b) => b.classList.toggle('on', b === el));
+    const l = $('ci-l-' + k);
+    if (l) { l.textContent = SHORT[k][v - 1]; l.classList.remove('mut'); }
   },
-  'ci-skip': (el) => { const i = +el.dataset.i; if (i + 1 >= STEPS.length) saveCheckin(); else sheetCheckin(i + 1); },
-  'ci-retry': (el) => sheetCheckin(+el.dataset.i),
-  'ci-wrist': () => { draft.wrist = !draft.wrist; sheetCheckin(STEPS.indexOf('pulse')); },
+  'ci-wrist': () => { draft.wrist = !draft.wrist; sheetCheckin('pulse'); },
   'wr-go': () => startWrist(),
   'wr-ok': () => {
     const n = Math.round(Number(String($('wr-c').value).replace(',', '.')));
     if (!(n >= 8 && n <= 40)) { toast('Indique le nombre de battements comptés en 15 secondes'); return; }
     draft.hr = n * 4; draft.hrm = 'main'; draft.hrq = 'moyenne';
     toast(draft.hr + ' battements par minute');
-    sheetCheckin(STEPS.indexOf('pulse') + 1);
+    sheetCheckin();
   },
   forme: () => openForme(),
   'light-on': () => { state.settings.lightWeek = monday0(Date.now()); save(); toast('Semaine légère : une série de moins partout jusqu’à dimanche'); rerender(); openForme(); },

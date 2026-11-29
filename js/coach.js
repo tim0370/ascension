@@ -105,7 +105,7 @@ export function insights() {
   if (doneToday && tp && tp.kind === 'course') out.push({ tone: 'info', title: 'Il reste ta course', text: 'Ta séance est faite. ' + tp.sub + '.', act: 'gps' });
   else if (doneToday && tp && tp.kind === 'seance') out.push({ tone: 'info', title: 'Il reste ta séance', text: 'Ta course est faite. Il reste « ' + tp.label + ' » aujourd’hui.', act: 'today' });
   else if (doneToday) out.push({ tone: 'good', title: 'Séance faite', text: pick(['C’est fait pour aujourd’hui. Mange des protéines, bois, et dors au moins 8 heures : c’est là que le muscle se construit.', 'Bien joué. Le progrès se fait maintenant, pendant la récupération : un vrai repas et une bonne nuit.', 'Séance dans la boîte. Ce soir : protéines, eau, et au lit pas trop tard.']) });
-  else if (!f.ci && new Date().getHours() < 14) out.push({ tone: 'info', title: 'Ton bilan du matin', text: 'Une minute et demie : tes heures de sommeil, ton pouls au repos et ta réaction disent comment tu as récupéré. Sans lui, ton score de forme n’est qu’une estimation.', act: 'checkin' });
+  else if (!f.ci && new Date().getHours() < 14) out.push({ tone: 'info', title: 'Ton bilan du matin', text: '10 secondes : ta nuit et 3 touchers disent comment tu as récupéré. Sans lui, ton score de forme n’est qu’une estimation.', act: 'checkin' });
   if (restDay) {
     const nxt = WP.days.find((d) => d.i > tp.i && (d.kind === 'seance' || d.kind === 'course'));
     out.push({ tone: 'info', title: 'Repos prévu aujourd’hui', text: (nxt ? 'Ta prochaine séance : ' + nxt.name.toLowerCase() + '. ' : 'Ta semaine est faite. ') + (tp.spare ? 'Si tu as du temps aujourd’hui, tu peux quand même la faire.' : pick(['Le muscle se construit pendant le repos : mange bien et dors.', 'Profite : demain tu repartiras plus frais.'])), act: 'plan' });
@@ -459,7 +459,7 @@ function answer(id, arg) {
   if (id === 'pulse') {
     const L = Object.entries(state.checkins || {}).filter(([, v]) => v.hr).sort((a, b) => (a[0] < b[0] ? 1 : -1));
     const R = Object.entries(state.checkins || {}).filter(([, v]) => v.rt).sort((a, b) => (a[0] < b[0] ? 1 : -1));
-    if (!L.length && !R.length) return { text: ['Ton pouls au repos et ton temps de réaction se mesurent dans le bilan du matin : 60 secondes le doigt sur la caméra, puis 20 secondes de réaction.', 'Après 7 matins, je connais ta base. Un pouls plus haut que d’habitude ou une réaction plus lente annoncent la fatigue avant que tu la sentes.'], btns: [btn('checkin', 'Bilan du matin', '', true)] };
+    if (!L.length && !R.length) return { text: ['Ton pouls au repos et ton temps de réaction se mesurent en option dans le bilan du matin : 60 secondes le doigt sur la caméra, 20 secondes de réaction.', 'Après 7 matins, je connais ta base. Un pouls plus haut que d’habitude ou une réaction plus lente annoncent la fatigue avant que tu la sentes.'], btns: [btn('checkin', 'Bilan du matin', '', true)] };
     const t = [];
     if (L.length) { const b = baseOf('hr', '9999'); t.push('Pouls au repos : ' + L[0][1].hr + ' bpm ce dernier matin' + (b.v ? ', pour une base de ' + Math.round(b.v) + '.' : ' (base connue après 7 mesures, encore ' + (7 - b.n) + ').')); if (b.v && L[0][1].hr - b.v >= 4) t.push((L[0][1].hr - Math.round(b.v)) + ' battements au-dessus de ta base, c’est souvent un manque de sommeil, un début de rhume ou une grosse fatigue : séance allégée.'); }
     if (R.length) { const b = baseOf('rt', '9999'); t.push('Réaction : ' + R[0][1].rt + ' ms' + (b.v ? ', pour une base de ' + Math.round(b.v) + ' ms.' : '.')); }
