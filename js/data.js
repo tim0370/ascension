@@ -905,6 +905,12 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 81, items: [
+    'Nouvel onglet Course (bouton rond, Course) : tes kilomètres du mois, tes 12 dernières semaines, ta dernière course et tes records.',
+    'Tes parcours : les sorties qui suivent le même trajet sont rangées ensemble, avec ton record sur chacun. Touche un parcours pour voir toutes tes fois, ou pour le renommer.',
+    'Le résumé d’une course : ton tracé en grand, le temps de chaque kilomètre (le plus rapide en or), le dénivelé venu de Strava, et la comparaison avec la fois d’avant.',
+    'La course GPS d’Ascension et son lièvre sont retirés : cours avec Strava, la course arrive toute seule. Tu peux toujours noter une course à la main avec le bouton +.',
+  ] },
   { v: 80, items: [
     'Strava : relie ton compte (Réglages, Strava) et tes courses enregistrées avec Strava arrivent toutes seules dans Ascension, même les anciennes. Le GPS de Strava marche écran éteint ou musique devant.',
     'Elles comptent dans ta semaine, ta flamme, ton XP, tes records et tes objectifs, avec le tracé et les temps par kilomètre. Si tu avais aussi lancé la course d’Ascension, celle de Strava la remplace.',

@@ -214,7 +214,7 @@ export function sorted() { return [...state.workouts].sort((a, b) => b.start - a
 export function runs() {
   const out = [];
   for (const w of sorted()) for (const e of w.exercises) if (e.name === 'Running') {
-    for (const s of e.sets) if (s.d > 0) out.push({ id: w.id, date: w.start, d: s.d, t: s.t || 0, splits: w.splits, path: w.path });
+    for (const s of e.sets) if (s.d > 0) out.push({ id: w.id, date: w.start, d: s.d, t: s.t || 0, splits: w.splits, path: w.path, name: w.sname || '', src: w.src || '' });
   }
   return out;
 }

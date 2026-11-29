@@ -34,7 +34,7 @@ import { seasonCard, celebrateSeason, sheetSeason, seasonImage, season } from '.
 import { checkGoals, celebrateGoals, goalRow } from './objectifs.js';
 import { enablePush, disablePush, initPush, pushOn, notifHour, resync, KINDS as NKINDS } from './notif.js';
 import { viewProgress, hevyCard, rankTeaser, checkRankUp, photoDue, loadPhotos, onPhotoDate, radarSvg } from './progress.js';
-import { routeSvg, runRecords, routesAll, fmtTime, runLive } from './course.js';
+import { routeSvg, runDetailHtml, viewCourse } from './course.js';
 import { stravaOn } from './strava.js';
 import { init3d } from './fig3d.js';
 import { viewExos } from './exos.js';
@@ -229,7 +229,7 @@ const GUIDE = [
     ['chrono2', 'Chrono', 'Tabata, EMOM, AMRAP et intervalles, avec voix.'],
     ['cooldown', 'Retour au calme', '6 étirements guidés en 3 minutes.'],
     ['', 'Bandeau d’exercices', 'Sur l’écran d’un exercice, en haut : une vignette par exercice de la séance. Touche-la pour y aller ; la barre dessous montre les séries faites.'],
-    ['gps', 'Course GPS', 'Distance, allure, lièvre, voix à chaque kilomètre et tracé de la course.'],
+    ['run', 'Course', 'Tes courses arrivent de Strava toutes seules (ou note-les à la main) : ton mois, tes records, le temps de chaque kilomètre et les parcours que tu refais, avec ton record sur chacun.'],
   ]],
   ['Défis', [
     ['p30', 'Programmes de 30 jours', 'Un but précis (pompes +50 %, 60 s en équilibre, premier pistol…), 10 à 15 minutes par jour en plus de ta semaine. Test au jour 1, ajustement aux jours 10 et 20, test final au jour 30.'],
@@ -458,12 +458,13 @@ export function sheetDetail(id) {
   const w = state.workouts.find((x) => x.id === id);
   if (!w) return;
   const time = new Date(w.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  sheet('<div class="col"><span class="label">' + dateFr(w.start, true) + ' · ' + time + '</span><h1 class="h1">' + esc(titleOf(w)) + '</h1>'
+  const runOnly = w.exercises.length === 1 && w.exercises[0].name === 'Running';
+  sheet((runOnly ? runDetailHtml(w) + '<span class="small mut"><span class="gold-text" style="font-weight:600">+' + xpOf(w) + ' XP</span>' + (w.prs ? ' · ' + plural(w.prs, 'record', 'records') : '') + '</span>' : '<div class="col"><span class="label">' + dateFr(w.start, true) + ' · ' + time + '</span><h1 class="h1">' + esc(titleOf(w)) + '</h1>'
     + '<span class="small mut">' + esc(summary(w)) + ' · <span class="gold-text" style="font-weight:600">+' + xpOf(w) + ' XP</span>' + (w.prs ? ' · ' + plural(w.prs, 'record', 'records') : '') + '</span>' + (w.src === 'strava' ? '<span class="small mut">Enregistrée avec Strava' + (w.sname ? ' · « ' + esc(w.sname) + ' »' : '') + '</span>' : '') + '</div>'
     + '<div class="list">' + w.exercises.map((e) => '<button type="button" class="item" data-act="exo" data-name="' + esc(e.name) + '"><div class="col grow" style="gap:2px"><span style="font-weight:600">' + esc(exoName(e.name)) + (e.sets.some((x) => x.pr) ? ' <span class="gold-text small">· record</span>' : '') + '</span><span class="small mut">'
       + esc(e.name === 'Running' ? e.sets.map((s) => setText(s) + ' · ' + pace(s.d, s.t)).join(', ') : e.sets.map((s) => setText(s, e.name)).join(', ')) + '</span>' + (e.note ? '<span class="small" style="color:var(--gold)">Note : ' + esc(e.note) + '</span>' : '') + '</div>' + ICON.chev + '</button>').join('') + '</div>'
     + (w.path && w.path.length > 1 ? '<section class="glass card col" style="gap:8px"><span class="label violet">Ton tracé</span>' + routeSvg(w.path) + '<span class="small dim">Départ en vert, arrivée en or.' + (w.src === 'strava' ? '' : ' Le tracé reste dans ton téléphone.') + '</span></section>' : '')
-    + (w.splits && w.splits.length ? '<section class="glass card col" style="gap:6px"><span class="label violet">Temps par kilomètre' + (w.src === 'strava' ? '' : ' (GPS)') + '</span>' + w.splits.map((x, i) => { const b = Math.min(...w.splits); return '<div class="row between small"><span class="mut">Km ' + (i + 1) + '</span><span class="num"' + (x === b && w.splits.length > 1 ? ' style="color:var(--vert)"' : '') + '>' + Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0') + '</span></div>'; }).join('') + '</section>' : '')
+    + (w.splits && w.splits.length ? '<section class="glass card col" style="gap:6px"><span class="label violet">Temps par kilomètre' + (w.src === 'strava' ? '' : ' (GPS)') + '</span>' + w.splits.map((x, i) => { const b = Math.min(...w.splits); return '<div class="row between small"><span class="mut">Km ' + (i + 1) + '</span><span class="num"' + (x === b && w.splits.length > 1 ? ' style="color:var(--vert)"' : '') + '>' + Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0') + '</span></div>'; }).join('') + '</section>' : ''))
     + '<div class="col" style="gap:8px"><span class="label">Ressenti</span><div class="row" id="feel-row">' + feelPills(w) + '</div></div>'
     + '<div class="row"><button type="button" class="pill glass grow" data-act="share" data-id="' + esc(w.id) + '">' + ICON.share + 'Partager</button>'
     + '<button type="button" class="pill glass grow" data-act="copy" data-id="' + esc(w.id) + '" style="color:var(--gold)">' + ICON.copy + 'Pour Claude</button></div>'
@@ -505,37 +506,6 @@ function doneCard(w) {
     + (w.prs ? '<span class="small gold-text" style="font-weight:600">' + plural(w.prs, 'record battu', 'records battus') + ' aujourd’hui</span>' : '')
     + '<div class="row between" style="gap:10px"><span class="small mut">' + (nx ? 'Prochaine : ' + esc(nx.title) + ' · environ ' + nx.min + ' min' : '') + '</span><span class="small" style="color:var(--violet-soft);font-weight:600;white-space:nowrap">Voir le bilan</span></div>'
     + '</section>';
-}
-
-// ---------- Course (une fenêtre, plus un onglet) ----------
-function sheetRun() {
-  const rs = runs();
-  const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  let h = '<div class="col"><span class="label">' + plural(rs.length, 'course', 'courses') + '</span><h1 class="h1">Course à pied</h1></div>';
-  h += '<button type="button" class="pill gold-btn wide big" data-act="gps">' + ICON.run + 'Courir avec le GPS</button>'
-    + '<span class="small mut" style="text-align:center;margin-top:-6px">Chrono, distance, un lièvre à battre et une voix à chaque kilomètre.</span>';
-  h += '<div class="exo"><span class="label violet">Ou noter une course déjà faite (tapis, sans GPS)</span>'
-    + '<div class="row"><label class="field grow" style="height:52px"><input id="run-d" inputmode="decimal" placeholder="0" aria-label="Distance en kilomètres"><span class="unit">km</span></label>'
-    + '<label class="field grow" style="height:52px"><input id="run-m" inputmode="numeric" placeholder="0" aria-label="Minutes"><span class="unit">min</span></label>'
-    + '<label class="field grow" style="height:52px"><input id="run-s" inputmode="numeric" placeholder="0" aria-label="Secondes"><span class="unit">s</span></label></div>'
-    + '<label class="row" style="gap:10px"><span class="small mut">Jour</span><input class="textin grow" type="date" id="run-date" value="' + todayIso + '" max="' + todayIso + '" style="height:46px"></label>'
-    + '<button type="button" class="pill glass wide" data-act="add-run" style="color:var(--violet-soft)">Enregistrer cette course</button></div>';
-  if (rs.length) {
-    const longest = rs.reduce((a, b) => (b.d > a.d ? b : a));
-    const timed = rs.filter((x) => x.d >= 3 && x.t > 0);
-    const fastest = timed.length ? timed.reduce((a, b) => (b.t / b.d < a.t / a.d ? b : a)) : null;
-    h += '<div class="row" style="align-items:stretch"><button type="button" class="exo grow" style="text-align:left" data-act="detail" data-id="' + esc(longest.id) + '"><span class="label">Plus longue</span><span class="h2 gold-text">' + fr(longest.d) + ' km</span><span class="small mut">' + dateFr(longest.date, true) + '</span></button>'
-      + (fastest ? '<button type="button" class="exo grow" style="text-align:left" data-act="detail" data-id="' + esc(fastest.id) + '"><span class="label">Meilleure allure</span><span class="h2 gold-text">' + pace(fastest.d, fastest.t) + '</span><span class="small mut">' + fr(fastest.d) + ' km · ' + dateFr(fastest.date, true) + '</span></button>' : '') + '</div>';
-    const RR = runRecords();
-    const rec = (v, k) => '<div><span class="num ' + (v ? 'gold-text' : 'dim') + '" style="font-size:' + (v ? 20 : 15) + 'px">' + (v ? fmtTime(v) : 'pas encore') + '</span><span class="small mut">' + k + '</span></div>';
-    h += '<div class="exo"><span class="label">Tes records</span><div class="stats3">' + rec(RR.km1, '1 km') + rec(RR.km5, '5 km') + rec(RR.km10, '10 km') + '</div>'
-      + (RR.p10 ? '<span class="small mut">Prévision d’après ta meilleure course : 5 km en ' + fmtTime(RR.p5) + ', 10 km en ' + fmtTime(RR.p10) + ', semi-marathon en ' + fmtTime(RR.p21) + '.</span>' : '') + '</div>';
-    const ra = routesAll();
-    if (ra) h += '<div class="exo"><span class="label">Tous tes parcours, ramenés au même départ</span>' + ra + '</div>';
-    if (rs.length >= 2) h += '<div class="exo"><span class="label">Distance de tes dernières courses</span>' + chartSvg(rs.slice(0, 16).reverse().map((x) => x.d), ' km') + '</div>';
-    h += '<span class="label">Dernières courses</span><div class="list">' + rs.slice(0, 15).map((x) => '<button type="button" class="item" data-act="detail" data-id="' + esc(x.id) + '"><span class="ico gold">' + ICON.run + '</span><div class="col grow" style="gap:2px"><span style="font-weight:600">' + fr(x.d) + ' km</span><span class="small mut">' + dur(x.t) + ' · ' + pace(x.d, x.t) + '</span></div><span class="small mut">' + dateFr(x.date) + '</span></button>').join('') + '</div>';
-  }
-  sheet(h + closeBtn);
 }
 
 // ---------- Réglages et fichiers ----------
@@ -725,7 +695,6 @@ Object.assign(ACTIONS, {
   profile: () => sheetProfile(),
   'set-skin': (el) => { state.settings.skin = el.dataset.k; save(); sheetProfile(); render(); },
   'set-title': (el) => { state.settings.title = el.dataset.t === 'Aucun' ? '' : el.dataset.t; save(); sheetProfile(); render(); },
-  run: () => sheetRun(),
   copy: (el) => { const w = state.workouts.find((x) => x.id === el.dataset.id); if (w) copyText(workoutText(w)); },
   detail: (el) => sheetDetail(el.dataset.id),
   // Une séance supprimée va 30 jours à la corbeille (Réglages, Données), avec « Annuler » tout de suite.
@@ -807,17 +776,6 @@ Object.assign(ACTIONS, {
   }),
   export: () => exportBackup(),
   'backup-later': () => { state.settings.backupSnooze = Date.now() + 3 * 864e5; save(); render(); },
-  'add-run': () => {
-    const d = toNum($('run-d').value), t = Math.round(toNum($('run-m').value) * 60 + toNum($('run-s').value));
-    if (d <= 0 || t <= 0) { toast('Indique la distance et la durée'); return; }
-    const now = Date.now();
-    // Aujourd'hui : la course vient de finir. Un autre jour : on la place à midi ce jour-là.
-    const day = Date.parse($('run-date').value + 'T12:00:00');
-    const today = new Date(now - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    const end = !isNaN(day) && $('run-date').value !== today && day < now ? day + t * 1000 : now;
-    state.workouts.push({ id: 'r' + now, title: 'Course', start: end - t * 1000, end, exercises: [{ name: 'Running', sets: [{ d, t, done: true }] }] });
-    save(); render(); sheetRun(); toast('Course enregistrée, +' + (Math.round(d * 20) + 50) + ' XP');
-  },
 });
 
 // ---------- Affichage général ----------
@@ -889,7 +847,7 @@ const MENU = [
   ['Entraînement', [
     ['tab', 'home', 'home', 'Aujourd’hui', 'Ta séance du jour, ta forme, ta semaine, accueil', 'Accueil'],
     ['tab', 'workout', 'dumbbell', 'Séance', 'Programme, routines, séance libre, pompes du jour'],
-    ['act', 'run', 'run', 'Course', 'Noter une course ou courir avec le GPS'],
+    ['tab', 'course', 'run', 'Course', 'Tes courses Strava, ton mois, tes records et tes parcours'],
     ['tab', 'exos', 'stack', 'Exercices', 'Tous les exercices avec leur animation, leur fiche et tes chiffres'],
   ]],
   ['Suivi', [
@@ -950,7 +908,7 @@ function sheetMenu() {
 Object.assign(ACTIONS, { menu: () => sheetMenu(), exos: () => { ui.tab = 'exos'; ui.enter = true; closeSheet(); render(); window.scrollTo(0, 0); } });
 // Les 5 choix de l'éventail, de gauche à droite (un simple toucher, lui, ouvre la séance).
 const FAN = () => [
-  { kind: 'act', v: 'run', ic: 'run', t: 'Course' },
+  { kind: 'tab', v: 'course', ic: 'run', t: 'Course' },
   { kind: 'tab', v: 'progress', ic: 'chart', t: 'Progrès' },
   { kind: 'tab', v: 'home', ic: 'home', t: 'Aujourd’hui' },
   { kind: 'tab', v: 'defis', ic: 'trophy', t: 'Défis' },
@@ -977,6 +935,7 @@ initFan({ items: FAN, go: fanGo, tap: () => fanGo({ kind: 'tab', v: 'workout' })
 // Chaque partie commence à un titre de section (texte du titre) ; ce qui précède le premier titre va dans la première.
 const SUBTABS = {
   defis: [['Jour', ['Quêtes du jour']], ['Semaine', ['Défi de la semaine']], ['Mois', ['Ce mois-ci']], ['Collection', ['Campagne', 'Figures', 'Hauts faits']]],
+  course: [['Courses', []], ['Parcours', ['Tes parcours']]],
   progress: [['Rang', []], ['Corps', ['Ton corps', 'Équilibre du corps', 'Corps']], ['Records', ['Ton histoire', 'Mes records']]],
 };
 function addSecNav() {
@@ -1033,7 +992,7 @@ function showSub(anim) {
 }
 
 export function render() {
-  const views = { home: viewHome, workout: viewWorkout, progress: viewProgress, history: viewHistory, moi: viewHistory, defis: viewDefis, exos: viewExos };
+  const views = { home: viewHome, workout: viewWorkout, progress: viewProgress, history: viewHistory, moi: viewHistory, defis: viewDefis, exos: viewExos, course: viewCourse };
   // L'animation d'arrivée ne joue que quand on change d'écran, pas à chaque série cochée.
   $('app').classList.toggle('enter', ui.enter);
   ui.enter = false;
@@ -1209,11 +1168,11 @@ async function forceUpdate() {
 
 let checking = false;
 async function checkUpdate() {
-  if (checking || state.active || runLive()) return; // jamais en pleine séance ni en pleine course
+  if (checking || state.active) return; // jamais en pleine séance
   checking = true;
   const v = await onlineVersion();
   checking = false;
-  if (v <= VERSION || state.active || runLive() || $('sheet').firstElementChild) return;
+  if (v <= VERSION || state.active || $('sheet').firstElementChild) return;
   // Une seule tentative automatique par ouverture, pour ne pas tourner en rond si le site n'est pas encore à jour.
   if (sessionStorage.getItem('maj') === String(v)) return;
   sessionStorage.setItem('maj', String(v));

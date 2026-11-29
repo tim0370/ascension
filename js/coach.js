@@ -193,7 +193,7 @@ export function insights() {
       const diff = Math.round(avg - a.t / a.d);
       if (Math.abs(diff) >= 5) out.push({ tone: diff > 0 ? 'good' : 'info', title: 'Course', text: 'Ta dernière course : ' + pace(a.d, a.t) + ', soit ' + Math.abs(diff) + ' s par km ' + (diff > 0 ? 'plus vite' : 'plus lent') + ' que ta moyenne.', act: 'run' });
     }
-  } else if (!Rn.length) out.push({ tone: 'info', title: 'Vitesse', text: 'Sans course enregistrée, ta qualité « vitesse » reste au plus bas. Une course de 3 km avec le GPS suffit pour la noter.', act: 'run' });
+  } else if (!Rn.length) out.push({ tone: 'info', title: 'Vitesse', text: 'Sans course enregistrée, ta qualité « vitesse » reste au plus bas. Une course de 3 km (avec Strava, ou notée à la main) suffit pour la noter.', act: 'run' });
 
   // Programme A/B : étapes prêtes et blocages (le plus utile pour avancer)
   if (!isBeginner()) {
@@ -276,7 +276,7 @@ function answer(id, arg) {
   if (id === 'today') {
     const P = weekPlan(), pl = P.days.find((d) => d.today);
     // v79 : le plan de la semaine décide. Pas de séance prévue aujourd'hui = on ne la pousse pas.
-    if (pl && pl.kind === 'course') return { text: ['Aujourd’hui, c’est ta course' + (doneToday ? ' : ta séance est déjà faite, il ne reste qu’elle.' : '.'), pl.sub + '.'], btns: [btn('gps', 'Course GPS', '', true), btn('plan', 'Ma semaine')] };
+    if (pl && pl.kind === 'course') return { text: ['Aujourd’hui, c’est ta course' + (doneToday ? ' : ta séance est déjà faite, il ne reste qu’elle.' : '.'), pl.sub + '.'], btns: [btn('run', 'Mes courses', '', true), btn('plan', 'Ma semaine')] };
     if (doneToday && !(pl && pl.kind === 'seance')) return { text: ['Tu t’es déjà entraîné aujourd’hui. Le plus utile maintenant : 3 minutes d’étirements, puis récupérer.', 'Si tu as encore de l’énergie, des pompes du jour ou une course facile, rien de plus.'], btns: [btn('cooldown', 'Retour au calme', '', true), btn('quick', 'Pompes du jour')] };
     const pre = (f.est ? 'Forme estimée à ' : 'Forme ') + f.score + ' % (' + f.word.toLowerCase() + ').';
     if (pl && pl.kind === 'repos') {
@@ -372,7 +372,7 @@ function answer(id, arg) {
   }
   if (id === 'run') {
     const R = runs();
-    if (!R.length) return { text: ['Aucune course enregistrée pour l’instant.', 'Commence par 3 km tranquilles avec le GPS : je pourrai ensuite te donner une allure à viser.'], btns: [btn('gps', 'Course GPS', '', true)] };
+    if (!R.length) return { text: ['Aucune course enregistrée pour l’instant.', 'Commence par 3 km tranquilles (avec Strava, elle arrivera ici toute seule) : je pourrai ensuite te donner une allure à viser.'], btns: [btn('run', 'Mes courses', '', true)] };
     const withT = R.filter((r) => r.t && r.d);
     const bestP = withT.length ? Math.min(...withT.map((r) => r.t / r.d)) : 0;
     const longest = Math.max(...R.map((r) => r.d));
@@ -380,8 +380,8 @@ function answer(id, arg) {
     t.push('Pour courir plus vite, alterne 2 courses :');
     t.push('1. Une course facile, où tu peux parler (' + (bestP ? clockP(bestP + 60) : 'allure tranquille') + ' par km), un peu plus longue chaque semaine.');
     t.push('2. Des intervalles : 6 fois 1 minute vite et 1 minute en marchant. Le chrono « Intervalles » le fait pour toi.');
-    if (bestP) t.push('Avec le lièvre du GPS réglé sur ' + clockP(bestP - 5) + ', tu peux battre ton record.');
-    return { text: t, btns: [btn('gps', 'Course GPS', '', true), btn('chrono2', 'Intervalles')] };
+    if (bestP) t.push('Pour battre ton record, vise ' + clockP(bestP - 5) + ' par km sur un parcours que tu connais : l’onglet Course te montre ton record sur chacun.');
+    return { text: t, btns: [btn('run', 'Mes courses', '', true), btn('chrono2', 'Intervalles')] };
   }
   if (id === 'week') {
     const P = weekPlan();

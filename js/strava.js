@@ -46,6 +46,7 @@ export function addRun(r) {
     let ch = false;
     if (splits.length && !(w.splits && w.splits.length)) { w.splits = splits; ch = true; }
     if (path.length > (w.path || []).length) { w.path = path; w.gps = true; ch = true; }
+    if (r.elev != null && w.elev == null) { w.elev = r.elev; ch = true; }
     return ch ? 'upd' : '';
   }
   // La même sortie déjà notée dans Ascension (course GPS coupée, ou notée à la main) : Strava la remplace, sans doublon.
@@ -55,6 +56,7 @@ export function addRun(r) {
   Object.assign(w, { src: 'strava', sid: String(r.sid), sname: String(r.name || '').slice(0, 80), end: r.start + Math.round((r.elapsed || t) * 1000), exercises: [{ name: 'Running', sets: [{ d, t, done: true }] }] });
   if (splits.length) w.splits = splits; else delete w.splits;
   if (path.length >= 2) { w.path = path; w.gps = true; }
+  if (r.elev != null) w.elev = r.elev;
   return fresh ? 'new' : 'upd';
 }
 
@@ -69,12 +71,14 @@ export async function stravaSync(force) {
     s.at = Date.now();
     // Première fois : tout l'historique Strava (sans le détail, pour ne pas dépasser la limite de Strava),
     // puis les 2 dernières semaines avec le détail (temps par km, tracé complet).
-    const passes = s.last ? [{ after: Math.floor(s.last / 1000) - 6 * 3600, detail: true }] : [{ after: 0, detail: false }, { after: Math.floor(Date.now() / 1000) - 14 * 86400, detail: true }];
+    // v81 : une fois, tout l'historique de nouveau pour récupérer le dénivelé des courses déjà importées.
+    const passes = s.last ? (s.ev ? [] : [{ after: 0, detail: false }]).concat([{ after: Math.floor(s.last / 1000) - 6 * 3600, detail: true }]) : [{ after: 0, detail: false }, { after: Math.floor(Date.now() / 1000) - 14 * 86400, detail: true }];
+    let okAll = true;
     for (const p of passes) {
       for (let page = 1; page <= 10; page++) {
         const res = await call('runs', { id: s.id, after: p.after, page, detail: p.detail });
         if (res.linked === false) { s.on = false; s.lost = true; break; }
-        if (!res.runs) break; // Strava ne répond pas : on réessaiera plus tard
+        if (!res.runs) { okAll = false; break; } // Strava ne répond pas : on réessaiera plus tard
         for (const r of res.runs) {
           const k = addRun(r);
           if (k === 'new') { added++; if (!lastNew || r.start > lastNew.start) lastNew = r; }
@@ -85,6 +89,7 @@ export async function stravaSync(force) {
       }
       if (!s.on) break;
     }
+    if (okAll && s.on) s.ev = 1;
     if (added || upd || s.lost) state.workouts.sort((a, b) => a.start - b.start);
     save();
     if (s.lost) toast('Strava n’est plus relié : relie-le de nouveau dans les Réglages');
@@ -94,7 +99,7 @@ export async function stravaSync(force) {
   return added + upd;
 }
 
-// ---------- La fenêtre Strava (Réglages, et depuis la course GPS) ----------
+// ---------- La fenêtre Strava (Réglages, et depuis l'onglet Course) ----------
 let layer = 0, poll = null;
 function html() {
   const s = S();
@@ -103,7 +108,7 @@ function html() {
     const n = state.workouts.filter((w) => w.src === 'strava').length;
     h += '<span class="small" style="color:var(--soft)">Relié' + (s.name ? ' au compte de ' + esc(s.name) : '') + '. Enregistre tes courses avec Strava comme d’habitude : elles arrivent ici toutes seules quand tu ouvres Ascension.</span></div>'
       + '<section class="glass card col" style="gap:6px"><span class="h2">' + n + ' course' + (n > 1 ? 's' : '') + ' venue' + (n > 1 ? 's' : '') + ' de Strava</span><span class="small mut">' + (s.at ? 'Dernière vérification : ' + new Date(s.at).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' }) : 'Pas encore vérifié') + '</span></section>'
-      + '<span class="small mut">Elles comptent dans ta semaine, ta flamme, ton XP, tes records et tes objectifs, et le coach les lit avec tes séances. Si tu as aussi lancé la course GPS d’Ascension pour la même sortie, celle de Strava la remplace.</span>'
+      + '<span class="small mut">Elles comptent dans ta semaine, ta flamme, ton XP, tes records et tes objectifs, et le coach les lit avec tes séances. Une course notée à la main pour la même sortie est remplacée par celle de Strava.</span>'
       + '<button type="button" class="pill gold-btn wide" data-act="strava-sync">Vérifier maintenant</button>'
       + '<button type="button" class="pill sm glass wide" data-act="strava-unlink" style="color:var(--mut)">Délier Strava</button>';
   } else {
