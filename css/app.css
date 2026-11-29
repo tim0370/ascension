@@ -1569,3 +1569,7 @@ body.has-hero #exos-q { background: rgba(14, 14, 18, 0.74); border-color: rgba(2
 html.light .rpanel { background-color: #ECEAF3; background-image: linear-gradient(rgba(0, 0, 0, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 0, 0, 0.05) 1px, transparent 1px); }
 html.light .rnorth { background: rgba(255, 255, 255, 0.85); }
 @media (max-width: 360px) { .cbig { font-size: 54px; } .wbars { gap: 3px; padding-inline: 6px; } .wbar .wv { font-size: 9px; } }
+
+/* v82 : code de sauvegarde */
+.ccode { font-size: 24px; letter-spacing: 1.5px; color: var(--txt); text-align: center; word-break: break-all; user-select: all; -webkit-user-select: all; }
+@media (max-width: 360px) { .ccode { font-size: 20px; letter-spacing: 1px; } }

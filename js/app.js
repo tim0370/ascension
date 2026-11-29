@@ -36,6 +36,7 @@ import { enablePush, disablePush, initPush, pushOn, notifHour, resync, KINDS as 
 import { viewProgress, hevyCard, rankTeaser, checkRankUp, photoDue, loadPhotos, onPhotoDate, radarSvg } from './progress.js';
 import { routeSvg, runDetailHtml, viewCourse } from './course.js';
 import { stravaOn } from './strava.js';
+import { cloudOn, cloudFresh } from './sauvegarde.js';
 import { init3d } from './fig3d.js';
 import { viewExos } from './exos.js';
 import { homeCoach, homeTab } from './mascotte.js';
@@ -156,7 +157,7 @@ function viewHome() {
   if (!has || state.workouts.length < 40) h += hevyCard();
   // Rappels utiles (sauvegarde, photo) : juste sous le programme, car ils demandent une action.
   const DAYMS = 864e5;
-  if (state.workouts.length >= 5 && Date.now() - (state.lastExport || state.installed || 0) > 7 * DAYMS && Date.now() > (state.settings.backupSnooze || 0)) {
+  if (!cloudFresh() && state.workouts.length >= 5 && Date.now() - (state.lastExport || state.installed || 0) > 7 * DAYMS && Date.now() > (state.settings.backupSnooze || 0)) {
     h += '<section class="glass card col backupcard tint t-blue" style="gap:10px"><div class="row" style="gap:12px;align-items:center"><span class="ico">' + ICON.save + '</span><div class="col grow" style="gap:2px"><span style="font-weight:700">Sauvegarde tes progrès</span><span class="small mut">' + (state.lastExport ? 'Dernière sauvegarde il y a ' + Math.floor((Date.now() - state.lastExport) / DAYMS) + ' jours.' : 'Tu n’as jamais sauvegardé.') + ' Tes ' + state.workouts.length + ' séances ne sont que dans ce téléphone. Un fichier dans Fichiers ou iCloud, et rien ne se perd.</span></div></div>'
       + '<div class="row"><button type="button" class="pill glass" data-act="backup-later">Plus tard</button><button type="button" class="pill glass grow" data-act="export" style="color:var(--violet-soft)">Sauvegarder</button></div></section>';
   }
@@ -269,6 +270,7 @@ const GUIDE = [
     ['', 'Carte du corps', 'Onglet Progrès : la récupération de chaque muscle.'],
   ]],
   ['Ne rien perdre', [
+    ['cloud-open', 'Sauvegarde automatique', 'Une fois par jour, une copie chiffrée de tes données part toute seule. Sur un nouveau téléphone, « J’ai déjà un code de sauvegarde » et ton code : tout revient. Garde une capture du code.'],
     ['export', 'Sauvegarder', 'Un fichier avec toutes tes données, à garder dans Fichiers ou iCloud.'],
     ['home-edit', 'Personnaliser l’accueil', 'Choisis les cartes affichées.'],
     ['', 'Fond d’écran', 'Réglages, Fond d’écran : le stade, la salle, la route, l’emblème, ta flamme, ton rang, ton ombre, ta saison ou ta photo derrière les cartes. Les quatre derniers changent avec tes chiffres.'],
@@ -552,13 +554,15 @@ function sheetSettings() {
   h += sgroup('Données', [
     srow('export', 'save', 'Sauvegarder mes données'),
     srow('pick-backup', 'save', 'Restaurer une sauvegarde'),
+    srow('cloud-open', 'save', 'Sauvegarde automatique', cloudOn() ? (cloudFresh() ? 'activée' : 'en attente') : 'arrêtée'),
     srow('transfer', 'up', 'Changer de téléphone'),
     srow('export-csv', 'stack', 'Exporter en tableau', 'Excel'),
     srow('pick-hevy', 'stack', 'Importer mon historique Hevy', state.workouts.some(isHevy) ? state.workouts.filter(isHevy).length + ' séances' : undefined),
   ].concat(liveTrash().length ? [srow('trash', 'x', 'Corbeille', String(liveTrash().length))] : []).concat(unk ? [srow('unknown', 'target', 'Exercices non reconnus', String(unk))] : []),
-    'Tes données restent sur ce téléphone. Sauvegarde-les de temps en temps dans Fichiers pour ne rien perdre.' + (state.workouts.some(isHevy) ? '' : ' Pour Hevy : dans Hevy, Profil, Réglages, Exporter les données, puis choisis workouts.csv ici.'));
+    (cloudOn() ? 'Une copie chiffrée part toute seule une fois par jour : avec ton code, tu récupères tout sur un autre téléphone.' : 'Tes données restent sur ce téléphone. Active la sauvegarde automatique, ou sauvegarde-les de temps en temps dans Fichiers.') + (state.workouts.some(isHevy) ? '' : ' Pour Hevy : dans Hevy, Profil, Réglages, Exporter les données, puis choisis workouts.csv ici.'));
   h += sgroup('À propos', [
     srow('guide', 'book', 'Guide de l’app'),
+    srow('usage', 'chart', 'Ce que tu utilises', usageDays() < 21 ? 'dans ' + (21 - usageDays()) + ' j' : 'prêt'),
     srow('welcome', 'star', 'Revoir la présentation'),
     srow('news', 'star', 'Nouveautés'),
     srow('update', 'up', 'Mettre à jour', 'version ' + VERSION),
@@ -656,8 +660,52 @@ function exportCsv() {
   })();
 }
 
+// ---------- Ce que tu utilises (v82) ----------
+// Chaque écran ouvert et chaque bouton touché est compté, dans le téléphone seulement (rien n'est envoyé).
+// Au bout de 3 semaines, une capture de cette page sert à décider ensemble quoi cacher ou retirer.
+if (!state.usage) state.usage = { since: Date.now(), k: {} };
+let usageT = 0;
+function track(k) {
+  if (!k || k.endsWith(':undefined')) return;
+  const u = state.usage, e = u.k[k] || (u.k[k] = [0, 0]);
+  e[0]++; e[1] = Date.now();
+  clearTimeout(usageT); usageT = setTimeout(save, 4000);
+}
+function usageDays() { return Math.max(0, Math.floor((Date.now() - state.usage.since) / 864e5)); }
+function sheetUsage() {
+  const u = state.usage, days = usageDays();
+  const count = (a) => Object.entries(u.k).reduce((n, [k, v]) => n + (k === 'a:' + a || k === 'v:' + a || k.startsWith('a:' + a + '-') ? v[0] : 0), 0);
+  const seen = new Set(), items = [];
+  for (const [, L] of MENU) for (const [, v, , t] of L) if (!seen.has(v) && !seen.has(t)) { seen.add(v); seen.add(t); items.push({ a: v, t, n: count(v) }); }
+  for (const [, L] of GUIDE) for (const [a, t] of L) if (a && !seen.has(a) && !seen.has(t)) { seen.add(a); seen.add(t); items.push({ a, t, n: count(a) }); }
+  for (const [tab, L] of Object.entries(SUBTABS)) for (const [name] of L) { const n = u.k['s:' + tab + ':' + name] ? u.k['s:' + tab + ':' + name][0] : 0; items.push({ a: 's:' + tab + name, t: name + ' (dans ' + ({ progress: 'Progrès', defis: 'Défis', course: 'Course' }[tab] || tab) + ')', n }); }
+  const wk = Math.max(1, days / 7);
+  const G = [['Souvent', 'au moins une fois par semaine', items.filter((x) => x.n / wk >= 1)], ['Parfois', 'moins d’une fois par semaine', items.filter((x) => x.n && x.n / wk < 1)], ['Jamais', 'pas ouvert une seule fois', items.filter((x) => !x.n)]];
+  const d0 = new Date(u.since), d21 = new Date(u.since + 21 * 864e5), df = (d) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  let h = '<div class="col" style="gap:6px"><span class="label violet">À propos</span><h1 class="h1">Ce que tu utilises</h1><span class="small" style="color:var(--soft)">Compté ' + (days ? 'depuis le ' + df(d0) + ' (' + days + ' jour' + (days > 1 ? 's' : '') + ')' : 'depuis aujourd’hui') + ', seulement dans ce téléphone. '
+    + (days < 21 ? 'Le tri sera fiable vers le ' + df(d21) + ' : continue d’utiliser l’app normalement.' : 'Fais une capture de cette page et envoie-la : on décidera ensemble quoi cacher ou retirer.') + '</span></div>';
+  for (const [t, sub, L] of G) {
+    if (!L.length) continue;
+    L.sort((a, b) => b.n - a.n);
+    h += '<div class="col" style="gap:6px"><div class="row between"><span class="h2">' + t + ' (' + L.length + ')</span><span class="small mut">' + sub + '</span></div><section class="glass card list" style="padding:2px 16px">'
+      + L.map((x) => '<div class="item" style="min-height:44px"><span class="grow" style="font-weight:600">' + esc(x.t) + '</span><span class="small mut" style="white-space:nowrap">' + (x.n ? x.n + ' fois' : '–') + '</span></div>').join('') + '</section></div>';
+  }
+  sheet(h + '<button type="button" class="pill sm glass wide" data-act="close">Fermer</button>');
+}
+Object.assign(ACTIONS, { usage: () => sheetUsage() });
+setTimeout(() => {
+  const u = state.usage;
+  if (usageDays() >= 21 && !u.told && !state.active) { u.told = true; save(); toast('Le tri des fonctions est prêt : Réglages, « Ce que tu utilises »'); }
+}, 6000);
+
 // ---------- Changer de téléphone ----------
 function sheetTransfer() {
+  if (cloudOn()) {
+    sheet('<div class="col" style="gap:4px"><span class="label violet">Données</span><h1 class="h1">Changer de téléphone</h1><span class="small mut">Ta sauvegarde automatique fait tout.</span></div>'
+      + '<section class="glass card col" style="gap:12px">' + ['Sur le nouveau téléphone : ouvre ' + location.host + location.pathname + ' dans Safari, puis Partager, « Sur l’écran d’accueil ».', 'Ouvre l’app depuis la nouvelle icône, touche « J’ai déjà un code de sauvegarde » (ou Réglages, Sauvegarde automatique) et tape ton code.', 'Vérifie que ton historique est là avant de te séparer de l’ancien téléphone.'].map((t, i) => '<div class="row" style="gap:12px;align-items:flex-start"><span class="num violet" style="font-size:22px;width:20px">' + (i + 1) + '</span><span class="small" style="line-height:1.5">' + esc(t) + '</span></div>').join('') + '</section>'
+      + '<button type="button" class="pill gold-btn wide" data-act="cloud-open">Voir mon code</button><button type="button" class="pill glass wide" data-act="close2">Fermer</button>', 2);
+    return;
+  }
   const steps = ['Sur ce téléphone : Réglages, « Sauvegarder mes données ». Enregistre le fichier dans Fichiers (iCloud Drive) ou envoie-le-toi.', 'Sur le nouveau téléphone : ouvre ' + location.host + location.pathname + ' dans Safari, puis Partager, « Sur l’écran d’accueil ».', 'Ouvre l’app depuis la nouvelle icône, puis Réglages, « Restaurer une sauvegarde », et choisis le fichier.', 'Vérifie que ton historique est là avant de te séparer de l’ancien téléphone.'];
   sheet('<div class="col" style="gap:4px"><span class="label violet">Données</span><h1 class="h1">Changer de téléphone</h1><span class="small mut">Tes données sont dans ce téléphone, pas sur internet : on les passe par un fichier. Rien n’est effacé, la restauration ajoute.</span></div>'
     + '<section class="glass card col" style="gap:12px">' + steps.map((t, i) => '<div class="row" style="gap:12px;align-items:flex-start"><span class="num violet" style="font-size:22px;width:20px">' + (i + 1) + '</span><span class="small" style="line-height:1.5">' + esc(t) + '</span></div>').join('') + '</section>'
@@ -808,7 +856,8 @@ function sheetWelcome(step) {
       + '<label class="srow"><span class="mico">' + ICON.user + '</span><span class="grow mt">Âge</span><input id="set-age" class="sin" inputmode="numeric" placeholder="—" value="' + (st.age || '') + '"><span class="sv">ans</span></label>'
       + '<label class="srow"><span class="mico">' + ICON.scale + '</span><span class="grow mt">Poids</span><input id="w-kg" class="sin" inputmode="decimal" placeholder="—" value="' + (bodyLog().length ? bodyLog()[0].kg : '') + '"><span class="sv">kg</span></label></div>'
       + '<span class="small mut">20 pompes ne valent pas la même chose à 14 ans et à 30 ans, à 50 kg et à 90 kg. Tu peux laisser vide et le faire plus tard.</span>'
-      + '<button type="button" class="pill gold-btn wide" data-act="wel" data-s="1">Continuer</button>';
+      + '<button type="button" class="pill gold-btn wide" data-act="wel" data-s="1">Continuer</button>'
+      + '<button type="button" class="pill sm glass wide" data-act="cloud-restore">J’ai déjà un code de sauvegarde</button>';
   } else if (step === 1) {
     h += '<span class="label violet">Étape 2 sur 3</span><h1 class="h1">Comment t’entraîner ?</h1><span class="mut">Tu pourras changer quand tu veux dans les Réglages.</span><div class="slist">'
       + MODES.map(([k, t, d]) => '<button type="button" class="srow" data-act="wel-mode" data-m="' + k + '"><span class="col grow" style="gap:2px"><span class="mt">' + t + '</span><span class="small mut">' + d + '</span></span>' + (st.modeSet && modeNow() === k ? '<span class="tick">' + ICON.check + '</span>' : '') + '</button>').join('') + '</div>'
@@ -915,6 +964,7 @@ const FAN = () => [
   { kind: 'act', v: 'menu', ic: 'grid', t: 'Menu' },
 ];
 function fanGo(it) {
+  track((it.kind === 'tab' ? 't:' : 'a:') + it.v);
   closeSheet();
   if (it.kind === 'tab') { ui.tab = it.v; ui.enter = true; render(); window.scrollTo(0, 0); return; }
   if (ACTIONS[it.v]) ACTIONS[it.v](document.createElement('button'));
@@ -999,6 +1049,7 @@ export function render() {
   if (ui.tab === 'repas' || ui.tab === 'aventure') ui.tab = 'defis';
   if (ui.tab === 'moi') ui.tab = 'history';
   try { homeTab(ui.tab); } catch (e) { /* rien */ }
+  if (ui.tab !== render.seen) { render.seen = ui.tab; track('v:' + ui.tab); } // écran vraiment affiché (v82)
   let html;
   try { html = (views[ui.tab] || viewHome)(); } catch (e) {
     console.error(e);
@@ -1063,11 +1114,12 @@ document.addEventListener('click', (ev) => {
 }, true);
 document.addEventListener('click', (ev) => {
   const subt = ev.target.closest('[data-subtab]');
-  if (subt) { ui.subtab = ui.subtab || {}; ui.subtab[ui.tab] = +subt.dataset.subtab; showSub(true); const nav = subt.closest('.subtabs'); if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: 'start' }); return; }
+  if (subt) { track('s:' + ui.tab + ':' + subt.textContent.trim()); ui.subtab = ui.subtab || {}; ui.subtab[ui.tab] = +subt.dataset.subtab; showSub(true); const nav = subt.closest('.subtabs'); if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: 'start' }); return; }
   const sec = ev.target.closest('[data-sec]');
   if (sec) { const t = document.getElementById(sec.dataset.sec); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const el = ev.target.closest('[data-act], [data-tab]');
   if (el && el.disabled) return;
+  if (el) track(el.dataset.act ? 'a:' + el.dataset.act : 't:' + el.dataset.tab);
   if (el && el.dataset.act && ACTIONS[el.dataset.act]) { ACTIONS[el.dataset.act](el); return; }
   if (el && el.dataset.tab) { ui.tab = el.dataset.tab; ui.enter = true; closeSheet(); render(); window.scrollTo(0, 0); return; }
   // Toucher le fond sombre ferme la fenêtre (sauf pendant une modification, pour ne rien perdre par erreur).

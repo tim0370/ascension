@@ -905,6 +905,10 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 82, items: [
+    'Sauvegarde automatique : une fois par jour, une copie chiffrée de tes séances, records et réglages part toute seule. Si tu perds ou changes de téléphone, tu récupères tout avec ton code (Réglages, Sauvegarde automatique). Garde une capture de ton code.',
+    'Ce que tu utilises : l’app compte, dans le téléphone seulement, les écrans et boutons que tu ouvres. Dans 3 semaines, Réglages, « Ce que tu utilises » montre ce qui ne sert jamais : on fera le tri.',
+  ] },
   { v: 81, items: [
     'Nouvel onglet Course (bouton rond, Course) : tes kilomètres du mois, tes 12 dernières semaines, ta dernière course et tes records.',
     'Tes parcours : les sorties qui suivent le même trajet sont rangées ensemble, avec ton record sur chacun. Touche un parcours pour voir toutes tes fois, ou pour le renommer.',

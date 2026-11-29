@@ -126,6 +126,7 @@ function load() {
 }
 
 export function save() {
+  if (frozen) return;
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {
     // Stockage plein ou bloqué : on le dit clairement (au plus une fois par minute), sinon des séances seraient perdues sans le savoir.
     if (Date.now() - (save.warned || 0) > 60000) {
@@ -134,6 +135,18 @@ export function save() {
       if (t) t.innerHTML = '<div class="toast glass">Enregistrement impossible : le téléphone manque de place. Libère de l’espace, puis sauvegarde tes données dans un fichier (Réglages).</div>';
     }
   }
+}
+
+// v82 : récupérer une sauvegarde automatique. Les données d'avant sont gardées une fois à côté ;
+// ensuite plus rien n'est écrit (save bloqué) jusqu'au redémarrage, pour ne pas écraser la copie récupérée.
+let frozen = false;
+export function replaceState(text) {
+  try { localStorage.setItem(KEY + '.avant', localStorage.getItem(KEY) || ''); } catch (e) { try { localStorage.removeItem(KEY + '.avant'); } catch (e2) { /* rien */ } }
+  try { localStorage.setItem(KEY, text); } catch (e) {
+    try { localStorage.removeItem(KEY + '.avant'); localStorage.setItem(KEY, text); } catch (e2) { return false; }
+  }
+  frozen = true;
+  return true;
 }
 
 // Vrai si la séance est bien écrite dans le téléphone (après save()) : la course GPS s'en sert avant d'effacer sa copie de secours.
