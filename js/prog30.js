@@ -11,6 +11,7 @@ export const P30_XP = 400;
 const DAY = 864e5;
 const rerender = () => import('./app.js').then((a) => a.render());
 const d0 = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const nextDay = (t) => { const d = new Date(d0(t)); d.setDate(d.getDate() + 1); return d.getTime(); };
 
 // t = tenue en secondes, sinon répétitions. gain = progrès visé en 30 jours (+50 % = 1,5).
 export const P30 = [
@@ -68,8 +69,9 @@ export function status() {
   let last = null, day = 1;
   for (; day <= 30; day++) {
     if (done[day]) { last = done[day]; continue; }
-    // Un jour de repos se valide tout seul le lendemain de la dernière séance.
-    if (isRest(day) && last && today > d0(last)) { last = d0(last) + DAY; continue; }
+    // Un jour de repos tombe le lendemain de la dernière séance : il s'affiche ce jour-là, et se valide
+    // tout seul une fois passé (v79 : avant, il était validé dès le lendemain matin, et le jour d'après s'affichait trop tôt).
+    if (isRest(day) && last) { const rd = nextDay(last); if (today > rd) { last = rd; continue; } }
     break;
   }
   const doneToday = Object.values(done).some((t) => d0(t) === today);
@@ -90,7 +92,7 @@ export function p30Card() {
   return '<section class="glass card col tint t-gold" style="gap:10px"><div class="row between tap hdrtap" role="button" tabindex="0" data-act="p30"><span class="label" style="color:var(--gold)">30 jours · ' + esc(p.name.replace(/\s*:\s*/, ' ')) + ' · jour ' + day + '</span>' + ICON.chev + '</div>'
     + '<div class="bar gold"><div style="width:' + Math.round(((day - 1) / 30) * 100) + '%"></div></div>'
     + (s.doneToday ? '<span class="h2">Fait pour aujourd’hui</span><span class="small mut">Demain : ' + esc(isRest(day) ? 'repos' : dayPlan(p, day).test ? 'test' : 'jour ' + day) + '. ' + (s.v0 ? 'Départ ' + unit(p, s.v0) + ', but ' + unit(p, goalOf(p, s.v0)) + '.' : '') + '</span>'
-      : plan.rest ? '<span class="h2">Jour de repos</span><span class="small mut">' + esc(plan.text) + ' La suite demain.</span>'
+      : plan.rest ? '<span class="h2">Repos</span><span class="small mut">La suite demain : ' + (isTest(day + 1) ? 'le test' : 'jour ' + (day + 1)) + '.</span>'
       : '<span class="h2">' + (plan.test ? (day === 1 ? 'Test de départ' : day === 30 ? 'Test final' : 'Re-test') : setsTxt(p, plan) + (p.t ? '' : ' ' + exoName(p.exo).toLowerCase())) + '</span><span class="small mut">' + esc(plan.text) + (plan.why ? ' Basé sur ton max de ' + unit(p, plan.max) + '.' : '') + '</span>' + (plan.why ? '<button type="button" class="linkbtn small" data-act="p30">Pourquoi ces chiffres ?</button>' : '') + '<button type="button" class="pill glass wide" data-act="p30-go" style="color:var(--gold)">' + (plan.test ? 'Faire le test' : 'Faire le jour ' + day) + '</button>')
     + '</section>';
 }

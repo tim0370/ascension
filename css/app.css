@@ -1518,3 +1518,10 @@ body.has-hero #exos-q { background: rgba(14, 14, 18, 0.74); border-color: rgba(2
 .wdots i.today { box-shadow: 0 0 0 2px var(--bg, #0E0E12), 0 0 0 3.5px var(--violet-soft, #B49CFF); }
 /* Questions pour continuer, sous les réponses du coach : en contour, pour ne pas les confondre avec les actions */
 .cbbtns .pill[data-next] { background: transparent; border: 1px solid rgba(124, 92, 245, 0.5); color: var(--violet-soft, #B49CFF); box-shadow: none; }
+
+/* v79 : course en cours, fenêtre fermée */
+.runbar { position: fixed; z-index: 9; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 10px); max-width: 448px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 11px 16px; border: 0; border-radius: 18px; background: var(--violet); color: #fff; font: inherit; font-weight: 700; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+.runbar i { width: 9px; height: 9px; border-radius: 50%; background: #fff; flex: none; animation: runpulse 1.4s ease-in-out infinite; }
+.runbar .num { font-weight: 600; white-space: nowrap; }
+@keyframes runpulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .runbar i { animation: none; } }

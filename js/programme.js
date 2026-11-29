@@ -280,7 +280,7 @@ export function prog() {
   return state.prog;
 }
 // 0, 1, 2 = semaines d'entraînement ; 3 (ou plus) = re-test à faire.
-export function weekIdx() { return Math.max(0, Math.floor((day0(Date.now()) - prog().start) / (7 * DAY))); }
+export function weekIdx() { return Math.max(0, Math.floor(Math.round((day0(Date.now()) - prog().start) / DAY) / 7)); } // round : un jour d'heure d'été fait 23 h
 // Programme complet (A/B) : plus de re-test imposé, il reste possible dans « Changer de séance ».
 export function testDue() { return !isAB() && weekIdx() >= 3; }
 

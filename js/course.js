@@ -1,11 +1,32 @@
 // Course en direct avec le GPS : chrono, distance, allure, un lièvre à battre et une voix qui annonce chaque kilomètre.
 // Sur iPhone, le GPS d'une web app ne marche que si l'app est ouverte à l'écran : on garde l'écran allumé (wake lock).
-import { state, save, runs, fr, dur, pace } from './store.js';
+import { state, save, runs, fr, dur, pace, isStored } from './store.js';
 import { $, esc, ui, ACTIONS, ICON, sheet, closeSheet, toast, burst } from './ui.js';
 import { render } from './app.js';
 
 let live = null; // la course en cours
 let lock = null;
+
+// ---------- Course gardée dans le téléphone (v79) ----------
+// Toutes les 5 secondes, à chaque kilomètre et quand l'app passe en arrière-plan, la course est copiée à part
+// (clé ascension.run, hors des données). Si l'iPhone ferme l'app ou si elle se recharge, on la retrouve au retour.
+const RUN_KEY = 'ascension.run';
+const RESUME_MAX = 30 * 60e3; // au-delà de 30 minutes sans nouvelle, on ne propose plus de reprendre
+let lastKeep = 0;
+function keep() {
+  if (!live || live.done) return;
+  try {
+    const o = Object.assign({}, live, { saved: Date.now() });
+    delete o.watch; delete o.timer;
+    localStorage.setItem(RUN_KEY, JSON.stringify(o));
+    lastKeep = Date.now();
+  } catch (e) { /* stockage plein : la course continue quand même en mémoire */ }
+}
+function forget() { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* rien */ } }
+export function savedRun() {
+  try { const o = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); return o && o.started && typeof o.d === 'number' ? o : null; } catch (e) { return null; }
+}
+export const runLive = () => !!(live && !live.done) || !!savedRun();
 
 // ---------- Outils ----------
 function haversine(a, b) {
@@ -106,13 +127,19 @@ export function sheetGps() {
 // ---------- Pendant la course ----------
 function start() {
   if (!navigator.geolocation) { toast('Ce téléphone ne donne pas le GPS à l’app'); return; }
-  live = { started: Date.now(), paused: 0, pauseAt: 0, d: 0, last: null, win: [], splits: [], path: [], hare: ui.hare, goal: ui.runGoal || 0, iv: ui.runIv || 0, ivPh: -1, voice: state.settings.runVoice !== false, acc: null, ahead: null, aheadAt: 0, done: false };
+  if (live && !live.done) { drawLive(); return; } // déjà partie (double toucher)
+  live = { id: 'r' + Date.now(), started: Date.now(), paused: 0, pauseAt: 0, d: 0, last: null, win: [], splits: [], path: [], hare: ui.hare, goal: ui.runGoal || 0, iv: ui.runIv || 0, ivPh: -1, voice: state.settings.runVoice !== false, acc: null, ahead: null, aheadAt: 0, done: false };
   state.settings.harePace = ui.hare; state.settings.runGoal = ui.runGoal; state.settings.runIv = ui.runIv || 0; save();
   // La voix doit être lancée pendant le toucher pour être autorisée sur iPhone.
   say('C’est parti. Le lièvre court à ' + spokenTime(live.hare) + ' au kilomètre.');
+  run();
+}
+// Lance (ou relance après une reprise) le GPS, le chrono et l'écran allumé.
+function run() {
   keepScreen();
-  live.watch = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
-  live.timer = setInterval(tickLive, 1000);
+  try { live.watch = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }); } catch (e) { onErr(e); }
+  live.timer = setInterval(() => { try { tickLive(); } catch (e) { console.error(e); } }, 1000);
+  keep();
   drawLive();
 }
 
@@ -123,12 +150,12 @@ function onErr(e) {
 }
 
 export function onPos(p) {
-  if (!live || live.done) return;
+  if (!live || live.done || !p || !p.coords) return;
   const c = p.coords, pt = { lat: c.latitude, lon: c.longitude, ts: p.timestamp || Date.now() };
   live.acc = Math.round(c.accuracy || 99);
   live.err = '';
   if (live.pauseAt) { live.last = pt; return; }
-  if (c.accuracy > 35) return; // point trop imprécis
+  if (!isFinite(pt.lat) || !isFinite(pt.lon) || c.accuracy > 35) return; // point faux ou trop imprécis
   if (live.last) {
     const dist = haversine(live.last, pt), dt = Math.max(0.5, (pt.ts - live.last.ts) / 1000);
     if (dist / dt > 9) return; // saut impossible en courant : on ignore
@@ -137,7 +164,7 @@ export function onPos(p) {
     live.d += dist;
     // Un kilomètre de plus : temps intermédiaire et annonce.
     const km = Math.floor(live.d / 1000);
-    if (km > Math.floor(before / 1000)) kmDone(km);
+    if (km > Math.floor(before / 1000)) { kmDone(km); keep(); }
   }
   live.last = pt;
   // Le tracé : un point tous les 15 m environ (gardé seulement dans ton téléphone).
@@ -164,6 +191,8 @@ function kmDone(km) {
 
 function tickLive() {
   if (!live) return;
+  if (Date.now() - lastKeep > 5000) keep();
+  runBar();
   const t = elapsed();
   const gap = live.d / 1000 * live.hare - t;
   // Le lièvre te double ou tu le doubles : une annonce, pas plus d'une fois par minute.
@@ -206,6 +235,16 @@ function drawLive() {
     + '<button type="button" class="pill gold-btn grow big" data-act="run-stop">Terminer</button></div>';
   sheet(h, 1, 'full');
   updateLive();
+  runBar();
+}
+
+// Petite barre en haut quand la fenêtre de la course est fermée : la course continue, un toucher pour y revenir.
+function runBar() {
+  let b = $('runbar');
+  const show = live && !live.done && !$('lv-time');
+  if (!show) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'runbar'; b.className = 'runbar'; b.dataset.act = 'gps'; document.body.appendChild(b); }
+  b.innerHTML = '<i></i><span class="grow">Course en cours</span><span class="num">' + (Math.floor(live.d / 10) / 100).toFixed(2).replace('.', ',') + ' km · ' + mmss(elapsed()) + '</span>';
 }
 
 function updateLive() {
@@ -233,31 +272,81 @@ function updateLive() {
   if (sp && sp.childElementCount !== live.splits.length) sp.innerHTML = live.splits.map((x, i) => '<div class="row between small"><span class="mut">Km ' + (i + 1) + '</span><span class="num">' + mmss(x) + '</span></div>').join('');
 }
 
+// La course enregistrée comme une séance. Elle a son identifiant dès le départ : impossible de l'enregistrer deux fois.
+function runWorkout(L, end) {
+  const t = Math.round(((L.pauseAt || end) - L.started - (L.paused || 0)) / 1000), d = Math.round(L.d / 10) / 100;
+  const w = { id: L.id || 'r' + L.started, title: 'Course', start: L.started, end, gps: true, exercises: [{ name: 'Running', sets: [{ d, t, done: true }] }] };
+  if (L.splits && L.splits.length) w.splits = L.splits.map((x) => Math.round(x));
+  if (L.path && L.path.length >= 2) { const P = L.path, k = Math.ceil(P.length / 600); w.path = P.filter((_, i) => i % k === 0 || i === P.length - 1); }
+  return w;
+}
+// Enregistre pour de bon, et vérifie que c'est bien écrit dans le téléphone avant d'effacer la copie de secours.
+function commit(w) {
+  if (!state.workouts.some((x) => x.id === w.id)) state.workouts.push(w);
+  save();
+  const ok = isStored(w.id);
+  if (ok) forget();
+  return ok;
+}
+function done(w) {
+  const ok = commit(w);
+  const { d, t } = w.exercises[0].sets[0];
+  closeSheet(); runBar(); render();
+  if (!ok) { toast('Course gardée à part : le téléphone manque de place. Libère de l’espace, elle sera enregistrée à la prochaine ouverture.'); return; }
+  toast(fr(d) + ' km en ' + dur(t) + ' · +' + (Math.round(d * 20) + 50) + ' XP', true);
+  burst();
+}
+
 function stop(saveIt) {
   if (!live) return;
   clearInterval(live.timer);
   try { navigator.geolocation.clearWatch(live.watch); } catch (e) { /* rien */ }
   try { if (lock) lock.release(); } catch (e) { /* rien */ }
-  live.done = true;
-  const t = Math.round(elapsed()), d = Math.round(live.d / 10) / 100;
-  if (saveIt && d >= 0.05) {
-    const now = Date.now();
-    const w = { id: 'r' + now, title: 'Course', start: live.started, end: now, gps: true, exercises: [{ name: 'Running', sets: [{ d, t, done: true }] }] };
-    if (live.splits.length) w.splits = live.splits.map((x) => Math.round(x));
-    if (live.path.length >= 2) { const P = live.path, k = Math.ceil(P.length / 600); w.path = P.filter((_, i) => i % k === 0 || i === P.length - 1); }
-    state.workouts.push(w);
-    save();
-    say('Course terminée. ' + fr(d) + ' kilomètres en ' + spokenTime(t) + '.');
+  const L = live;
+  if (saveIt && L.d >= 50) {
+    keep(); // une dernière copie, au cas où l'enregistrement plante
+    L.done = true;
+    const w = runWorkout(L, Date.now());
+    say('Course terminée. ' + fr(w.exercises[0].sets[0].d) + ' kilomètres en ' + spokenTime(w.exercises[0].sets[0].t) + '.');
     live = null;
-    closeSheet(); render();
-    toast(fr(d) + ' km en ' + dur(t) + ' · +' + (Math.round(d * 20) + 50) + ' XP', true);
-    burst();
+    done(w);
     return;
   }
+  L.done = true;
   live = null;
-  closeSheet();
+  forget();
+  closeSheet(); runBar();
   if (saveIt) toast('Course trop courte : rien n’est enregistré');
 }
+
+// ---------- Retrouver une course interrompue ----------
+function sheetRecover(R) {
+  const gone = Date.now() - (R.saved || R.started);
+  const can = gone < RESUME_MAX && !!navigator.geolocation;
+  const t = Math.round(((R.pauseAt || R.saved || R.started) - R.started - (R.paused || 0)) / 1000);
+  const hh = new Date(R.started).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+  let h = '<div class="col" style="gap:6px"><span class="label violet">Course en direct</span><h1 class="h1">Ta course n’est pas terminée</h1>'
+    + '<span class="small" style="color:var(--soft)">Commencée à ' + hh + ' : l’app a été fermée pendant que tu courais. Rien n’est perdu jusqu’ici.</span></div>'
+    + '<div class="stats3 glass card"><div><span class="num" style="font-size:24px">' + fr(Math.round(R.d / 10) / 100) + '</span><span class="small mut">km</span></div><div><span class="num" style="font-size:24px">' + mmss(t) + '</span><span class="small mut">temps</span></div><div><span class="num" style="font-size:24px">' + (R.splits || []).length + '</span><span class="small mut">km entiers</span></div></div>';
+  if (can) h += '<button type="button" class="pill gold-btn wide big" data-act="run-resume">Reprendre la course</button><span class="small mut" style="text-align:center">Le chrono continue depuis ton départ ; la distance courue pendant la coupure est ajoutée en ligne droite.</span>';
+  h += '<button type="button" class="pill ' + (can ? 'glass' : 'gold-btn') + ' wide" data-act="run-keep">Enregistrer telle quelle</button>'
+    + '<button type="button" class="pill sm glass wide" data-act="run-drop" style="color:var(--mut)">Supprimer cette course</button>';
+  sheet(h, 1, 'full');
+}
+function recoverLater() {
+  const R = savedRun();
+  if (!R || live) return;
+  if (state.workouts.some((w) => w.id === (R.id || 'r' + R.started))) { forget(); return; } // déjà enregistrée
+  setTimeout(() => { if (!live && savedRun() && !$('sheet').firstElementChild) sheetRecover(R); }, 1200);
+}
+recoverLater();
+
+// Retour dans l'app : l'écran allumé se perd en arrière-plan, on le redemande. Départ en arrière-plan : une copie.
+document.addEventListener('visibilitychange', () => {
+  if (!live || live.done) return;
+  if (document.hidden) keep(); else { keepScreen(); updateLive(); runBar(); }
+});
+window.addEventListener('pagehide', () => keep());
 
 Object.assign(ACTIONS, {
   gps: () => sheetGps(),
@@ -267,10 +356,27 @@ Object.assign(ACTIONS, {
   'run-iv': (el) => { ui.runIv = Number(el.dataset.v); sheetGps(); },
   'run-voice': () => { state.settings.runVoice = state.settings.runVoice === false; save(); sheetGps(); },
   'run-start': () => start(),
+  'run-resume': () => {
+    const R = savedRun();
+    if (!R) { closeSheet(); return; }
+    live = Object.assign(R, { done: false, win: [], ahead: null, err: '' });
+    delete live.saved;
+    if (!live.id) live.id = 'r' + live.started;
+    say('On reprend.');
+    run();
+  },
+  'run-keep': () => {
+    const R = savedRun();
+    if (!R) { closeSheet(); return; }
+    if (R.d < 50) { forget(); closeSheet(); toast('Course trop courte : rien n’est enregistré'); return; }
+    done(runWorkout(R, R.saved || Date.now()));
+  },
+  'run-drop': () => { if (!confirm('Supprimer cette course ? Elle ne sera pas enregistrée.')) return; forget(); closeSheet(); },
   'run-pause': () => {
     if (!live) return;
     if (live.pauseAt) { live.paused += Date.now() - live.pauseAt; live.pauseAt = 0; live.win = []; say('Reprise.'); }
     else { live.pauseAt = Date.now(); say('Pause.'); }
+    keep();
     const b = $('lv-pause'); if (b) b.textContent = live.pauseAt ? 'Reprendre' : 'Pause';
     updateLive();
   },

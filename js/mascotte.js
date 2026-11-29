@@ -7,7 +7,7 @@ import { answerFor, answerTextAI, qLabel, suggest } from './coach.js';
 import { iaPicked, iaWanted } from './ia.js';
 import { resetCtx } from './cerveau.js';
 import { progCard, todayList } from './programme.js';
-import { weekCard } from './semaine.js';
+import { weekCard, weekPlan } from './semaine.js';
 import { formeCard } from './forme.js';
 import { p30Card, status as p30Status } from './prog30.js';
 import { bossCard } from './boss.js';
@@ -50,10 +50,23 @@ function context() {
   const t0 = day0(Date.now());
   if (state.active) return { line: 'Ta séance est en cours. On la reprend ?', happy: false };
   const done = state.workouts.some((w) => w.start >= t0 && !w.quick && !w.boss);
+  // v79 : le plan de la semaine dit ce qui est prévu aujourd'hui (séance, course, les deux le dimanche, ou repos).
+  let P = null; try { P = weekPlan(); } catch (e) { /* plan indisponible */ }
+  const tp = P && P.days.find((d) => d.today);
+  if (done && tp && tp.kind === 'course') return { line: 'Séance faite. Il reste ta course.', happy: false };
+  if (done && tp && tp.kind === 'seance') return { line: 'Course faite. Il reste ta séance.', happy: false };
   if (done) return { line: 'Séance faite aujourd’hui. Bien joué.', happy: true };
   if (!state.workouts.length) return { line: 'Je suis ton coach. Demande-moi par quoi commencer.', happy: false };
+  if (tp && tp.kind === 'repos') {
+    const nxt = P.days.find((d) => d.i > tp.i && (d.kind === 'seance' || d.kind === 'course'));
+    return { line: 'Repos aujourd’hui.' + (nxt ? ' Prochaine séance : ' + nxt.name.toLowerCase() + '.' : ' Ta semaine est faite.'), happy: false };
+  }
+  if (tp && tp.kind === 'course') return { line: 'Aujourd’hui, c’est ta course.', happy: false };
   // Le soir (ancienne carte « Ce soir ») : le coach le dit lui-même.
-  if (new Date().getHours() >= 21 && !state.workouts.some((w) => w.start >= t0)) return { line: 'Il est tard : fais la version 10 minutes, ou repose-toi et fais ta séance demain.', happy: false };
+  if (new Date().getHours() >= 21) {
+    const later = P && P.days.find((d) => d.i > tp.i && (d.spare || d.kind === 'seance'));
+    return { line: 'Il est tard : fais la version 10 minutes' + (later ? ', ou garde ta séance pour ' + later.name.toLowerCase() + '.' : '.'), happy: false };
+  }
   return { line: 'Qu’est-ce qu’on fait aujourd’hui ?', happy: false };
 }
 const hello = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Bonsoir' : 'Salut'; };
@@ -161,7 +174,7 @@ const MORE_MODES = [['court', 'Courte'], ['gros', 'Grosse'], ['dix', '10 min'], 
 function todayAnswer() {
   if (state.active) return { text: ['Ta séance « ' + (state.active.label || state.active.title || '') + ' » est déjà en cours. On la reprend ?'], btns: ['<button type="button" class="pill sm gold-btn" data-tab="workout">Reprendre ma séance</button>'] };
   const a = answerFor('today');
-  if (context().happy) return a; // déjà entraîné aujourd'hui : le coach parle de récupération
+  if (context().happy || a.rest) return a; // déjà entraîné, ou repos prévu : pas de carte qui pousse à la séance
   const card = progCard(true, false, false);
   const type = (card.match(/data-act="prog-start" data-type="([^"]*)"/) || [])[1];
   const inCard = new Set([...card.matchAll(/data-act="prog-start" data-type="[^"]*" data-mode="([^"]*)"/g)].map((m) => m[1]));
@@ -184,7 +197,7 @@ function withCard(id, a) {
   return a;
 }
 // « Ma séance du jour » garde la carte de la séance, avec les boutons de suite de coach.js.
-function todayFull() { const a = todayAnswer(), b = answerFor('today'); if (!a.btns && !context().happy) a.btns = [].concat(b.btns || []).filter((x) => /data-next/.test(x)); return a; }
+function todayFull() { const a = todayAnswer(), b = answerFor('today'); if (!a.btns && !context().happy && !a.rest) a.btns = [].concat(b.btns || []).filter((x) => /data-next/.test(x)); return a; }
 export function homeAsk(id, arg, label) {
   if (['quick', 'prog', 'checkin'].includes(id)) { ACTIONS[id]({ dataset: {} }); return; }
   respond(label || qLabel(id), () => (id === 'today' ? todayFull() : withCard(id, answerFor(id, arg))));

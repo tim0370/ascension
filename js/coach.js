@@ -91,22 +91,33 @@ export function insights() {
   const type = testDue() ? 'test' : nextType();
   const f = forme(plan(type, ''));
   const doneToday = ws.some((w) => w.start >= t0);
-  const since = Math.floor((t0 - day0(ws[0].start)) / DAY);
+  const since = Math.round((t0 - day0(ws[0].start)) / DAY);
+  // v79 : le plan de la semaine sait si aujourd'hui est un jour de repos, et l'écart normal entre deux de tes jours possibles.
+  let WP = null; try { WP = weekPlan(); } catch (e) { /* plan indisponible */ }
+  const tp = WP && WP.days.find((d) => d.today);
+  const restDay = !doneToday && tp && tp.kind === 'repos';
+  const poss = WP && WP.poss ? WP.poss.slice().sort((a, b) => a - b) : null;
+  const gapMax = poss ? Math.max(...poss.map((d, i) => (i ? d - poss[i - 1] : d + 7 - poss[poss.length - 1]))) : 2;
   const P = activePains();
 
   // Aujourd'hui
   if (P.length) out.push({ tone: 'warn', title: 'Douleur : ' + P.map((p) => PAINS[p.z].toLowerCase()).join(' et '), text: 'Tes séances évitent les exercices qui la sollicitent. Si ça dure plus d’une semaine, montre-la à un médecin ou un kiné.', act: 'pain' });
-  if (doneToday) out.push({ tone: 'good', title: 'Séance faite', text: pick(['C’est fait pour aujourd’hui. Mange des protéines, bois, et dors au moins 8 heures : c’est là que le muscle se construit.', 'Bien joué. Le progrès se fait maintenant, pendant la récupération : un vrai repas et une bonne nuit.', 'Séance dans la boîte. Ce soir : protéines, eau, et au lit pas trop tard.']) });
+  if (doneToday && tp && tp.kind === 'course') out.push({ tone: 'info', title: 'Il reste ta course', text: 'Ta séance est faite. ' + tp.sub + '.', act: 'gps' });
+  else if (doneToday && tp && tp.kind === 'seance') out.push({ tone: 'info', title: 'Il reste ta séance', text: 'Ta course est faite. Il reste « ' + tp.label + ' » aujourd’hui.', act: 'today' });
+  else if (doneToday) out.push({ tone: 'good', title: 'Séance faite', text: pick(['C’est fait pour aujourd’hui. Mange des protéines, bois, et dors au moins 8 heures : c’est là que le muscle se construit.', 'Bien joué. Le progrès se fait maintenant, pendant la récupération : un vrai repas et une bonne nuit.', 'Séance dans la boîte. Ce soir : protéines, eau, et au lit pas trop tard.']) });
   else if (!f.ci && new Date().getHours() < 14) out.push({ tone: 'info', title: 'Ton bilan du matin', text: 'Une minute et demie : tes heures de sommeil, ton pouls au repos et ta réaction disent comment tu as récupéré. Sans lui, ton score de forme n’est qu’une estimation.', act: 'checkin' });
-  if (!doneToday) {
+  if (restDay) {
+    const nxt = WP.days.find((d) => d.i > tp.i && (d.kind === 'seance' || d.kind === 'course'));
+    out.push({ tone: 'info', title: 'Repos prévu aujourd’hui', text: (nxt ? 'Ta prochaine séance : ' + nxt.name.toLowerCase() + '. ' : 'Ta semaine est faite. ') + (tp.spare ? 'Si tu as du temps aujourd’hui, tu peux quand même la faire.' : pick(['Le muscle se construit pendant le repos : mange bien et dors.', 'Profite : demain tu repartiras plus frais.'])), act: 'plan' });
+  } else if (!doneToday) {
     if (f.mode === 'leger') out.push({ tone: 'warn', title: 'Forme ' + f.score + ' %', text: (lightWeek() ? 'Semaine légère : ' : '') + 'J’ai allégé « ' + label(type) + ' » (une série de moins partout). ' + pick(['Mieux vaut une séance propre qu’une séance forcée.', 'Tu gardes le rythme sans creuser la fatigue.', 'Demain tu repartiras plus fort.']), act: 'forme' });
     else if (f.mode === 'record') { const pr = predictions().find((x) => plan(type, '').some((e) => e.name === x.name)) || predictions()[0]; out.push({ tone: 'good', title: 'Jour de record', text: 'Forme ' + f.score + ' %, tout est au vert.' + (pr ? ' Vise ' + exoName(pr.name) + ' : ' + pr.text + ' aujourd’hui.' : ' Donne tout sur les exercices principaux.'), act: 'today' }); }
-    else if (since >= 3) out.push({ tone: 'warn', title: plural(since, 'jour', 'jours') + ' sans séance', text: pick(['Pas besoin d’une grosse séance pour repartir : la version courte suffit aujourd’hui.', 'Le plus dur, c’est de reprendre. 20 minutes, et la machine est relancée.']), act: 'today' });
+    else if (since > gapMax) out.push({ tone: 'warn', title: plural(since, 'jour', 'jours') + ' sans séance', text: pick(['Pas besoin d’une grosse séance pour repartir : la version courte suffit aujourd’hui.', 'Le plus dur, c’est de reprendre. 20 minutes, et la machine est relancée.']), act: 'today' });
     else out.push({ ready: true, tone: 'good', title: 'Forme ' + f.score + ' %', text: 'Bon jour pour « ' + label(type) + ' » en entier.', act: 'today' });
   }
   const adv = lightAdvice();
   if (adv) out.push({ tone: 'warn', title: 'Semaine plus légère conseillée', text: adv, act: 'light' });
-  if (st.danger && !st.lost) out.push({ tone: 'warn', title: 'Flamme en danger', text: 'Encore ' + plural(st.need, 'séance', 'séances') + ' en ' + plural(st.left, 'jour', 'jours') + ' pour garder ta flamme de ' + plural(st.n, 'semaine', 'semaines') + '. Les séances courtes comptent.', act: 'today' });
+  if (st.danger && !st.lost) out.push({ tone: 'warn', title: 'Flamme en danger', text: 'Encore ' + plural(st.need, 'séance', 'séances') + ', et il te reste ' + plural(st.left, 'créneau', 'créneaux') + ' dans tes jours, pour garder ta flamme de ' + plural(st.n, 'semaine', 'semaines') + '. Les séances courtes comptent.', act: 'today' });
 
   // Records prévus et progrès
   const tr = exoTrends();
@@ -263,10 +274,20 @@ function answer(id, arg) {
   const restOk = st.weekDone || st.n === 0 || !st.danger;
 
   if (id === 'today') {
-    if (doneToday) return { text: ['Tu t’es déjà entraîné aujourd’hui. Le plus utile maintenant : 3 minutes d’étirements, puis récupérer.', 'Si tu as encore de l’énergie, des pompes du jour ou une course facile, rien de plus.'], btns: [btn('cooldown', 'Retour au calme', '', true), btn('quick', 'Pompes du jour')] };
-    const pl = weekPlan().days.find((d) => d.today);
+    const P = weekPlan(), pl = P.days.find((d) => d.today);
+    // v79 : le plan de la semaine décide. Pas de séance prévue aujourd'hui = on ne la pousse pas.
+    if (pl && pl.kind === 'course') return { text: ['Aujourd’hui, c’est ta course' + (doneToday ? ' : ta séance est déjà faite, il ne reste qu’elle.' : '.'), pl.sub + '.'], btns: [btn('gps', 'Course GPS', '', true), btn('plan', 'Ma semaine')] };
+    if (doneToday && !(pl && pl.kind === 'seance')) return { text: ['Tu t’es déjà entraîné aujourd’hui. Le plus utile maintenant : 3 minutes d’étirements, puis récupérer.', 'Si tu as encore de l’énergie, des pompes du jour ou une course facile, rien de plus.'], btns: [btn('cooldown', 'Retour au calme', '', true), btn('quick', 'Pompes du jour')] };
     const pre = (f.est ? 'Forme estimée à ' : 'Forme ') + f.score + ' % (' + f.word.toLowerCase() + ').';
-    if (pl && pl.kind === 'repos' && f.score < 60) return { text: [pre, 'Ton plan de la semaine prévoit du repos aujourd’hui, et c’est le bon choix. ' + (restOk ? 'Ta flamme ne risque rien.' : 'Attention, ta flamme est juste : une séance courte demain.'), 'Si tu as envie de bouger : 3 minutes d’étirements ou une marche.'], btns: [btn('cooldown', 'Étirements', '', true), btn('plan', 'Ma semaine')] };
+    if (pl && pl.kind === 'repos') {
+      const nxt = P.days.find((d) => d.i > pl.i && (d.kind === 'seance' || d.kind === 'course'));
+      const t = [P.left || nxt ? 'Pas de séance prévue aujourd’hui' + (P.poss && !P.poss.includes(pl.i) ? ' : ce n’est pas un de tes jours possibles.' : ', c’est un jour de repos.') : 'Ta semaine est faite : repos bien mérité.'];
+      if (nxt) t.push('Ta prochaine : ' + nxt.name.toLowerCase() + ', ' + (nxt.kind === 'course' ? 'la course' : '« ' + nxt.label + ' »' + (nxt.run ? ' puis la course' : '')) + '.');
+      if (P.missing) t.push('Attention : ' + plural(P.missing, 'séance ne rentre', 'séances ne rentrent') + ' plus dans tes jours possibles. Si tu peux aujourd’hui, fais-la.');
+      else if (pl.spare) t.push('Aujourd’hui est un de tes jours possibles : si tu as le temps, tu peux la faire maintenant, elle comptera.');
+      else t.push(f.score < 60 ? 'Ta forme est moyenne (' + f.score + ' %) : le repos te fera du bien. 3 minutes d’étirements si tu veux bouger.' : 'Si tu as envie de bouger : 3 minutes d’étirements ou une marche.');
+      return { text: t, rest: true, btns: [btn('plan', 'Ma semaine', '', true)].concat(P.left ? [startBtn(type === 'test' ? 'test' : type, '', 'La faire quand même')] : [btn('cooldown', 'Étirements')]) };
+    }
     if (f.mode === 'record') return { text: [pre + ' Tout est au vert.', 'Fais « ' + name + ' » en entier et attaque un record sur le premier exercice principal, quand tu es le plus frais.'].concat(predictions().slice(0, 1).map((p) => 'D’après ta courbe : ' + predLine(p) + '.')), btns: modeBtns(type, '').concat([btn('coach-ask', 'Mes records prévus', ' data-q="record"')]) };
     if (f.mode === 'leger') return { text: [pre + (f.muscles.tired.length ? ' Encore fatigués : ' + f.muscles.tired.slice(0, 2).join(' et ') + '.' : ''), 'Fais « ' + name + ' » en version allégée : une série de moins partout. Tu gardes le rythme sans creuser la fatigue.', restOk ? 'Ou repose-toi : ta flamme tient.' : 'Ta flamme est juste : la version allégée la garde.'], btns: modeBtns(type, 'leger').concat([btn('gps', 'Course facile')]) };
     return { text: [pre, 'Fais « ' + name + ' » en entier, environ ' + minutes(plan(type, ''), type === 'test') + ' minutes.', 'Vise une répétition de plus que la dernière fois sur les exercices principaux.'], btns: modeBtns(type, '') };
@@ -366,7 +387,7 @@ function answer(id, arg) {
     const P = weekPlan();
     const nextD = P.days.filter((d) => !d.past && !d.done.length && (d.kind === 'seance' || d.kind === 'course'));
     const t = [P.doneN + ' sur ' + plural(P.goal, 'séance', 'séances') + ' cette semaine' + (P.doneN >= P.goal ? ' : objectif atteint.' : '.')];
-    if (nextD.length) t.push('Ton plan : ' + nextD.map((d) => d.name.toLowerCase() + ', ' + d.label.charAt(0).toLowerCase() + d.label.slice(1)).join(' ; ') + '.');
+    if (nextD.length) t.push('Ton plan : ' + nextD.map((d) => d.name.toLowerCase() + ', ' + d.label.charAt(0).toLowerCase() + d.label.slice(1) + (d.run && d.kind === 'seance' ? ' et la course' : '')).join(' ; ') + '.');
     const c = charge();
     if (c.ratio !== null) t.push('Ta charge sur 7 jours : ' + c.acute + ' points, pour ' + c.chronic + ' en moyenne.');
     t.push(st.n ? 'Ta flamme : ' + plural(st.n, 'semaine', 'semaines') + (st.shields ? ', ' + plural(st.shields, 'bouclier', 'boucliers') + ' en réserve.' : '.') : 'Ta flamme est éteinte : finis ton objectif cette semaine pour l’allumer.');
@@ -415,7 +436,7 @@ function answer(id, arg) {
     const P = weekPlan(), ti = (new Date().getDay() + 6) % 7;
     if (ti === 6) return { text: ['Demain, c’est lundi : une nouvelle semaine commence. Ton plan se refait tout seul, la première séance sera « ' + label(nextType()) + ' ».', 'Ce soir : prépare ton sac et couche-toi tôt.'] };
     const d = P.days[ti + 1];
-    const t = ['Demain (' + d.name.toLowerCase() + ') : ' + (d.kind === 'seance' ? d.label + ', ' + d.sub + '.' : d.kind === 'course' ? d.label.toLowerCase() + '.' : 'repos prévu.')];
+    const t = ['Demain (' + d.name.toLowerCase() + ') : ' + (d.kind === 'seance' ? d.label + ', ' + d.sub + '.' : d.kind === 'course' ? d.label.toLowerCase() + '.' : d.spare ? 'repos prévu, mais c’est un jour possible si une séance a sauté.' : 'repos prévu.')];
     t.push(forme().score < 60 ? 'Ta forme est moyenne : vise 8 h 30 de sommeil cette nuit pour arriver frais.' : 'Une bonne nuit, et tu pourras pousser.');
     return { text: t, btns: [btn('plan', 'Ma semaine', '', true)] };
   }
@@ -624,7 +645,7 @@ function suggest() {
     if (f.mode === 'leger') out.push('tired');
     out.push('today');
     if (f.ci && f.ci.h && f.ci.h < 7) out.push('sleep');
-    if (Math.floor((t0 - day0(ws[0].start)) / DAY) >= 3) out.push('motiv');
+    if (Math.round((t0 - day0(ws[0].start)) / DAY) >= 3) out.push('motiv');
     out.push('short');
   }
   const tr = exoTrends();
@@ -713,7 +734,8 @@ function p30Answer() {
   if (s.finished) return { text: ['Ton programme « ' + s.p.name + ' » est terminé.'], btns: [btn('p30', 'Voir mon bilan', '', true)] };
   const pl = p30plan(s.p, s.day);
   const t = ['Les chiffres viennent du programme de 30 jours, pas de moi : il les calcule sur ton dernier test.'];
-  if (pl.test) t.push('Aujourd’hui (jour ' + s.day + ') : un test, une seule série au maximum. Les jours suivants se calculent dessus.');
+  if (s.doneToday) t.push('Fait pour aujourd’hui. Demain : ' + (pl.rest ? 'repos.' : pl.test ? 'le test du jour ' + s.day + '.' : 'jour ' + s.day + ', ' + pl.text.charAt(0).toLowerCase() + pl.text.slice(1)));
+  else if (pl.test) t.push('Aujourd’hui (jour ' + s.day + ') : un test, une seule série au maximum. Les jours suivants se calculent dessus.');
   else if (pl.rest) t.push('Aujourd’hui (jour ' + s.day + ') : repos. C’est pendant ces jours que ton maximum monte.');
   else t.push('Jour ' + s.day + ' : ' + pl.text + ' ' + pl.why);
   t.push('Le but : ' + (s.v0 ? 'passer de ' + s.v0 + ' à ' + goalOf(s.p, s.v0) + (s.p.t ? ' secondes' : ' répétitions d’affilée') + ' au test du jour 30.' : 'monter ton maximum.'));

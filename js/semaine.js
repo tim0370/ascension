@@ -15,8 +15,32 @@ const addDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n);
 const counts = (w) => !w.boss && !w.quick;
 const isRun = (w) => w.exercises.length && w.exercises.every((e) => e.name === 'Running');
 const sp = (n) => Math.round(n).toLocaleString('fr-FR');
+const todo = (d) => d.kind === 'seance' || d.kind === 'course';
+// « 3 séances + la course » : la course du dimanche compte dans l'objectif.
+export const goalWord = (n) => (n >= 2 ? plural(n - 1, 'séance', 'séances') + ' + la course' : plural(n, 'séance', 'séances'));
 
 // ---------- Le plan de la semaine ----------
+// Jours possibles (settings.days) : les seuls jours où une séance peut être prévue. Vide = tous les jours.
+// Le dimanche garde la course ; avec « séance + course le dimanche » (settings.sunBoth), il porte aussi une séance.
+export const possibleDays = () => { const L = state.settings.days || []; return L.length ? L : null; };
+export const sunBoth = () => (state.settings.sunBoth === undefined ? !!possibleDays() : !!state.settings.sunBoth);
+// Les meilleurs jours parmi les candidats : le plus d'écart possible entre deux séances, puis le moins de séances collées, puis le plus tôt.
+function spread(cand, k, last) {
+  if (k >= cand.length) return cand.slice();
+  let best = null, bs = null;
+  const rec = (start, acc) => {
+    if (acc.length === k) {
+      const idx = (last >= 0 ? [last] : []).concat(acc.map((d) => d.i));
+      const g = []; for (let j = 1; j < idx.length; j++) g.push(idx[j] - idx[j - 1]);
+      const s = [g.length ? Math.min(...g) : 7, -g.filter((x) => x === 1).length, -acc.reduce((n, d) => n + d.i, 0)];
+      if (!bs || s[0] > bs[0] || (s[0] === bs[0] && (s[1] > bs[1] || (s[1] === bs[1] && s[2] > bs[2])))) { bs = s; best = acc.slice(); }
+      return;
+    }
+    for (let j = start; j < cand.length; j++) { acc.push(cand[j]); rec(j + 1, acc); acc.pop(); }
+  };
+  rec(0, []);
+  return best;
+}
 export function weekPlan() {
   const now = Date.now();
   const mon = monday0(now);
@@ -30,33 +54,47 @@ export function weekPlan() {
   const doneN = days.reduce((n, d) => n + d.done.length, 0);
   const goal = weekGoal();
   let left = Math.max(0, goal - doneN);
-  const future = days.filter((d) => d.i > ti || (d.i === ti && !d.done.length));
+  const poss = possibleDays(), both = sunBoth();
+  const ok = (d) => !poss || poss.includes(d.i);
   const runDone = days.some((d) => d.done.some(isRun));
   const vit = rankInfo().q.slice().sort((a, b) => a.score - b.score)[0].id === 'vitesse';
-  const sun = future.find((d) => d.i === 6);
-  if (sun && !runDone) { sun.kind = 'course'; sun.label = vit ? 'Course rapide' : 'Course'; sun.sub = vit ? 'Ta vitesse est ta qualité la plus basse : vise ton allure record' : 'Endurance et vitesse'; if (left) left -= 1; }
-  let cand = future.filter((d) => !d.kind);
-  // Jours fixes choisis : on les remplit d'abord ; les autres jours seulement s'il en manque.
-  const fixed = state.settings.days || [];
-  if (fixed.length) { const f = cand.filter((d) => fixed.includes(d.i)); if (f.length >= left) cand = f; else cand = f.concat(cand.filter((d) => !fixed.includes(d.i))).slice(0, Math.max(left, f.length)); cand.sort((x, y) => x.i - y.i); }
+  const sun = days[6];
+  if (!runDone) { sun.run = true; sun.runLabel = vit ? 'Course rapide' : 'Course'; sun.runSub = vit ? 'Ta vitesse est ta qualité la plus basse : vise ton allure record' : 'Endurance et vitesse'; if (left) left -= 1; }
+  const lift = (d) => d.done.filter((w) => !isRun(w)).length;
+  // Candidats : aujourd'hui (sans séance faite) et les jours d'après, seulement les jours possibles.
+  let cand = days.filter((d) => d.i >= ti && ok(d) && !lift(d) && (d.i === 6 ? !sun.run || both : !d.done.length));
   if (cand.length > left && cand[0] && cand[0].today && forme().score < 45) cand = cand.slice(1); // forme basse : repos aujourd'hui si on a de la marge
-  const pick = [];
-  if (left >= cand.length) pick.push(...cand);
-  else for (let j = 0; j < left; j++) pick.push(cand[Math.floor((j * cand.length) / left)]);
+  const lastI = Math.max(-1, ...days.filter((d) => d.i < ti && lift(d)).map((d) => d.i));
+  const pick = left ? spread(cand, left, lastI) : [];
   const types = rotation(pick.length);
-  pick.forEach((d, j) => { d.kind = 'seance'; d.type = types[j]; d.label = title(types[j]); d.sub = 'environ ' + minutes(plan(types[j], ''), types[j] === 'test') + ' min'; });
-  for (const d of days) if (!d.kind) d.kind = 'repos';
-  return { days, doneN, goal, left: Math.max(0, goal - doneN) };
+  pick.forEach((d, j) => { d.kind = 'seance'; d.type = types[j]; d.label = title(types[j]); d.sub = 'environ ' + minutes(plan(types[j], ''), types[j] === 'test') + ' min' + (d.run ? ', puis la course' : ''); });
+  if (sun.run && sun.kind !== 'seance') { sun.kind = 'course'; sun.label = sun.runLabel; sun.sub = sun.runSub; }
+  for (const d of days) if (!d.kind || d.kind === 'done') d.kind = d.done.length ? 'done' : 'repos';
+  // Jours possibles encore libres : la séance peut y glisser si un jour prévu saute.
+  const spare = cand.filter((d) => !pick.includes(d) && d.kind !== 'course');
+  for (const d of spare) d.spare = true;
+  return { days, doneN, goal, left: Math.max(0, goal - doneN), missing: Math.max(0, left - pick.length), spare, poss };
+}
+// La ligne « aujourd'hui » du plan, partagée par la carte, la tuile et le coach.
+export function todayLine(P) {
+  P = P || weekPlan();
+  const t = P.days.find((d) => d.today);
+  const nxt = P.days.find((d) => d.i > t.i && (d.kind === 'seance' || d.kind === 'course'));
+  const alt = P.spare.find((d) => d.i > t.i);
+  if (t.kind === 'seance') return 'Aujourd’hui : ' + t.label + (t.run ? ' et la course' : '') + (alt ? ', ou ' + alt.name.toLowerCase() + ' si tu ne peux pas' : '');
+  if (t.kind === 'course') return 'Aujourd’hui : ' + t.label.toLowerCase() + (t.done.length ? ' (séance faite)' : '');
+  if (t.done.length) return 'Aujourd’hui : fait' + (P.left ? ', encore ' + plural(P.left, 'séance', 'séances') + ' cette semaine' : '');
+  if (!P.left && !nxt) return 'Aujourd’hui : repos, ta semaine est faite';
+  return 'Aujourd’hui : repos' + (nxt ? ', prochaine séance ' + nxt.name.toLowerCase() : '') + (t.spare ? ' (tu peux la faire aujourd’hui si tu veux)' : '');
 }
 
 export function weekCard() {
   const P = weekPlan();
-  const today = P.days.find((d) => d.today);
-  const line = today.done.length ? 'Aujourd’hui : fait' + (P.left ? ', encore ' + plural(P.left, 'séance', 'séances') + ' cette semaine' : '') : today.kind === 'seance' ? 'Aujourd’hui : ' + today.label : today.kind === 'course' ? 'Aujourd’hui : ' + today.label.toLowerCase() : 'Aujourd’hui : repos prévu';
+  const line = todayLine(P);
   return '<section class="glass card col tap tint t-blue" role="button" tabindex="0" data-act="plan" style="gap:14px"><div class="row between" style="gap:10px"><span class="h2">Ta semaine</span>'
     + '<span class="row small mut" style="gap:4px;white-space:nowrap">' + (P.doneN >= P.goal ? 'Objectif atteint' : Math.min(P.doneN, P.goal) + ' sur ' + P.goal) + ICON.chev + '</span></div>'
-    + '<div class="week">' + P.days.map((d) => '<div class="day' + (d.done.length ? ' done' : ' k-' + d.kind) + (d.today ? ' today' : '') + '"><span class="dot">' + (d.done.length ? checkDark : d.kind === 'course' ? '<i class="kd run"></i>' : d.kind === 'seance' ? '<i class="kd"></i>' : '') + '</span><span class="small">' + d.letter + '</span></div>').join('') + '</div>'
-    + '<span class="small mut">' + esc(line) + ' · objectif ' + P.goal + ' (' + (P.goal === 5 ? '4 séances + la course' : 'réglable') + ')</span></section>';
+    + '<div class="week">' + P.days.map((d) => '<div class="day' + (d.done.length && !todo(d) ? ' done' : ' k-' + d.kind) + (d.today ? ' today' : '') + '"><span class="dot">' + (d.done.length && !todo(d) ? checkDark : d.kind === 'course' ? '<i class="kd run"></i>' : d.kind === 'seance' ? '<i class="kd"></i>' : '') + '</span><span class="small">' + d.letter + '</span></div>').join('') + '</div>'
+    + '<span class="small mut">' + esc(line) + ' · objectif ' + P.goal + ' (' + goalWord(P.goal) + ')</span></section>';
 }
 
 function sheetPlan() {
@@ -65,19 +103,22 @@ function sheetPlan() {
   let h = '<div class="col" style="gap:4px"><span class="label violet">' + Math.min(P.doneN, P.goal) + ' sur ' + plural(P.goal, 'séance', 'séances') + ' · flamme de ' + plural(st.n, 'semaine', 'semaines') + '</span><h1 class="h1">Ta semaine</h1></div><div class="list">';
   for (const d of P.days) {
     const head = '<span style="font-weight:600' + (d.today ? ';color:var(--gold)' : '') + '">' + d.name + ' ' + new Date(d.a).getDate() + (d.today ? ' · aujourd’hui' : '') + '</span>';
-    if (d.done.length) { for (const w of d.done) h += '<button type="button" class="item" data-act="detail" data-id="' + esc(w.id) + '"><span class="kdot done"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">Fait · ' + esc(w.title) + '</span></div>' + ICON.chev + '</button>'; continue; }
+    if (d.done.length) { for (const w of d.done) h += '<button type="button" class="item" data-act="detail" data-id="' + esc(w.id) + '"><span class="kdot done"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">Fait · ' + esc(w.title) + '</span></div>' + ICON.chev + '</button>'; if (!todo(d)) continue; }
     if (d.kind === 'seance') h += '<button type="button" class="item" data-act="prog" data-type="' + d.type + '"><span class="kdot seance"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">' + esc(d.label) + ' · ' + esc(d.sub) + '</span></div>' + ICON.chev + '</button>';
     else if (d.kind === 'course') h += '<button type="button" class="item" data-act="gps"><span class="kdot course"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">' + esc(d.label) + ' · ' + esc(d.sub) + '</span></div>' + ICON.chev + '</button>';
-    else h += '<div class="item"><span class="kdot"></span><div class="col grow" style="gap:2px">' + head + '<span class="small mut">' + (d.past ? 'Repos' : 'Repos prévu') + '</span></div></div>';
+    else if (d.spare) h += '<button type="button" class="item" data-act="prog"><span class="kdot"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">Repos prévu · jour possible si un autre saute</span></div>' + ICON.chev + '</button>';
+    else h += '<div class="item"><span class="kdot"></span><div class="col grow" style="gap:2px">' + head + '<span class="small mut">' + (d.past ? 'Repos' : 'Repos') + '</span></div></div>';
   }
   const fx = state.settings.days || [];
-  h += '</div><div class="col" style="gap:8px"><span class="label">Tes jours d’entraînement</span><div class="dayfix">' + NOMS.map((n, i) => '<button type="button" class="pill sm ' + (fx.includes(i) ? 'gold-btn' : 'glass') + '" data-act="day-fix" data-i="' + i + '" aria-label="' + n + '">' + LETTRES[i] + '</button>').join('') + '</div><span class="small mut">' + (fx.length ? 'Les séances sont placées sur ces jours en priorité.' : 'Choisis tes jours fixes : sinon, l’app répartit les séances toute seule.') + '</span></div>'
-    + '<button type="button" class="item" data-act="vac"><div class="col grow" style="gap:2px"><span style="font-weight:600">' + ((state.settings.vac || 0) > Date.now() ? 'Mode vacances jusqu’au ' + new Date(state.settings.vac).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : 'Mode vacances') + '</span><span class="small mut">' + ((state.settings.vac || 0) > Date.now() ? 'Touche pour l’arrêter.' : '2 semaines : 3 séances courtes par semaine suffisent, ta flamme est gardée.') + '</span></div>' + ICON.chev + '</button>';
+  h += '</div>' + (P.missing ? '<span class="small" style="color:#FFB4BE">' + plural(P.missing, 'séance ne rentre', 'séances ne rentrent') + ' plus dans tes jours possibles cette semaine. Ajoute un jour ci-dessous si tu peux.</span>' : '')
+    + '<div class="col" style="gap:8px"><span class="label">Tes jours possibles</span><div class="dayfix">' + NOMS.map((n, i) => '<button type="button" class="pill sm ' + (fx.includes(i) ? 'gold-btn' : 'glass') + '" data-act="day-fix" data-i="' + i + '" aria-label="' + n + '">' + LETTRES[i] + '</button>').join('') + '</div><span class="small mut">' + (fx.length ? 'Les jours où tu peux t’entraîner. Aucune séance n’est prévue ailleurs ; si un jour saute, la séance passe au jour possible suivant.' : 'Choisis les jours où tu peux t’entraîner : sinon, l’app répartit les séances sur toute la semaine.') + '</span></div>'
+    + '<div class="list"><button type="button" class="item" data-act="sun-both"><div class="col grow" style="gap:2px"><span style="font-weight:600">Le dimanche : séance + course</span><span class="small mut">' + (sunBoth() ? 'Oui : le dimanche, une séance puis ta course.' : 'Non : le dimanche, seulement la course.') + '</span></div><span class="sw' + (sunBoth() ? ' on' : '') + '"><i></i></span></button>'
+    + '<button type="button" class="item" data-act="vac"><div class="col grow" style="gap:2px"><span style="font-weight:600">' + ((state.settings.vac || 0) > Date.now() ? 'Mode vacances jusqu’au ' + new Date(state.settings.vac).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : 'Mode vacances') + '</span><span class="small mut">' + ((state.settings.vac || 0) > Date.now() ? 'Touche pour l’arrêter.' : '2 semaines : 3 séances courtes par semaine suffisent, ta flamme est gardée.') + '</span></div>' + ICON.chev + '</button></div>';
   h += '<section class="glass card why"><span class="label violet">Pourquoi ' + P.goal + ' par semaine</span>'
-    + '<span class="whyl">' + (P.goal === 5 ? '4 séances de muscu et ta course du dimanche : c’est le rythme que tu as choisi. Chaque muscle est travaillé 2 fois par semaine, avec au moins un jour de récupération entre deux séances qui le sollicitent.' : P.goal + ' séances : c’est l’objectif réglé dans les Réglages. Il se change quand tu veux.') + '</span>'
+    + '<span class="whyl">' + (P.goal >= 3 ? goalWord(P.goal).replace(/^./, (c) => c.toUpperCase()) + ' du dimanche : c’est le rythme que tu as choisi. Les séances sont espacées au maximum sur tes jours possibles, pour récupérer entre deux.' : P.goal + ' séances : c’est l’objectif réglé dans les Réglages. Il se change quand tu veux.') + '</span>'
     + '<span class="whyl">Atteindre l’objectif fait grandir ta flamme d’une semaine. Toutes les 4 semaines réussies, tu gagnes un bouclier qui sauve une semaine ratée.</span>'
     + '<span class="whyl">Les pompes du jour, les programmes de 30 jours et ton ombre ne comptent pas : seules les vraies séances et la course comptent.</span></section>'
-    + '<span class="small mut">Le plan se refait tout seul : si tu rates un jour, les séances qui restent se répartissent sur les jours suivants, avec du repos entre elles. Si ta forme est basse le matin, le repos passe en premier. Le dimanche est gardé pour la course.</span>'
+    + '<span class="small mut">Le plan se refait tout seul : si tu rates un jour, les séances qui restent passent sur tes jours possibles suivants. Si ta forme est basse le matin et qu’il reste un jour de marge, le repos passe en premier. La course reste le dimanche.</span>'
     + '<div class="row" style="gap:8px"><button type="button" class="pill sm glass grow" data-act="lundi">Semaine dernière</button><button type="button" class="pill sm glass grow" data-act="week">Historique</button></div>';
   sheet(h + closeBtn);
 }
@@ -143,7 +184,8 @@ function sheetLundi(mArg) {
 
 Object.assign(ACTIONS, {
   plan: () => sheetPlan(),
-  'day-fix': (el) => { const i = +el.dataset.i, L = (state.settings.days || []).slice(); const k = L.indexOf(i); if (k >= 0) L.splice(k, 1); else L.push(i); state.settings.days = L.sort(); save(); sheetPlan(); },
+  'sun-both': () => { state.settings.sunBoth = !sunBoth(); save(); sheetPlan(); import('./app.js').then((a) => a.render()); },
+  'day-fix': (el) => { const i = +el.dataset.i, L = (state.settings.days || []).slice(); const k = L.indexOf(i); if (k >= 0) L.splice(k, 1); else L.push(i); state.settings.days = L.sort(); save(); sheetPlan(); import('./app.js').then((a) => a.render()); },
   vac: () => { const on = (state.settings.vac || 0) > Date.now(); const V = state.settings.vacs = state.settings.vacs || []; if (on) { if (V.length) V[V.length - 1][1] = Date.now(); state.settings.vac = 0; } else { state.settings.vac = Date.now() + 14 * DAY; V.push([Date.now(), state.settings.vac]); } save(); sheetPlan(); import('./app.js').then((a) => a.render()); },
   lundi: () => sheetLundi(0),
   'lundi-at': (el) => sheetLundi(+el.dataset.m),

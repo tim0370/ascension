@@ -161,14 +161,25 @@ export function streak() {
   const t0 = day0(Date.now());
   const todayDone = state.workouts.some((w) => w.start >= t0 && !w.boss);
   const weekDone = r.cur >= goal2;
-  const left = 7 - ((new Date().getDay() + 6) % 7) - (todayDone ? 1 : 0); // jours encore possibles cette semaine
+  // Places encore libres cette semaine (v79) : seulement tes jours possibles ; le dimanche porte la course, plus une séance si tu l'as choisi.
+  const ti = (new Date().getDay() + 6) % 7, mon = monday0(Date.now());
+  const poss = (state.settings.days || []).length ? state.settings.days : null;
+  const both = state.settings.sunBoth === undefined ? !!poss : !!state.settings.sunBoth;
+  const runDone = state.workouts.some((w) => w.start >= mon && !w.boss && !w.quick && w.exercises.length && w.exercises.every((e) => e.name === 'Running'));
+  const okD = (i) => !poss || poss.includes(i);
+  let left = 0;
+  for (let i = ti; i < 7; i++) {
+    let c = i === 6 ? (runDone ? 0 : 1) + (okD(6) && (both || runDone) ? 1 : 0) : okD(i) ? 1 : 0;
+    if (i === ti) c = Math.max(0, c - state.workouts.filter((w) => w.start >= t0 && !w.boss && !w.quick && !w.exercises.every((e) => e.name === 'Running')).length); // la course faite a déjà retiré sa place
+    left += c;
+  }
   const need = Math.max(0, goal2 - r.cur);
   let n = r.n + (weekDone ? 1 : 0);
   let sh = r.sh;
   if (weekDone && n % SHIELD_EVERY === 0 && r.n % SHIELD_EVERY !== 0) sh = Math.min(SHIELD_MAX, sh + 1);
   const lost = !weekDone && need > left; // impossible de finir la semaine
   const using = lost && n > 0 && sh > 0 ? 1 : 0;
-  const danger = !weekDone && n > 0 && need > 0 && need >= left - 1;
+  const danger = !weekDone && n > 0 && need > 0 && need >= left - (poss ? 0 : 1); // jours possibles choisis : en danger seulement quand il n'y a plus de marge
   return { n, weekDone, todayDone, danger, lost, need, left, cur: r.cur, goal: goal2, best: Math.max(n, r.best), shields: sh, using, saved: r.saved, next: SHIELD_EVERY - (n % SHIELD_EVERY) };
 }
 function bestStreak() { return simulate(state.settings.weekGoal || 4).best; }

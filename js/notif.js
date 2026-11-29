@@ -62,7 +62,9 @@ export function planItems(withRest) {
     }
     // Semaine prochaine (lundi) si l'app n'est pas ouverte d'ici là.
     const dow = (new Date(now).getDay() + 6) % 7;
-    items.push({ at: atHour(t0 + (7 - dow) * DAY + 3 * 3600e3, h), title: 'Nouvelle semaine', body: name + ' t’attend pour bien commencer la semaine.', tag: 'day' });
+    // v79 : le premier de tes jours possibles de la semaine prochaine (pas forcément le lundi).
+    const f0 = P && P.poss ? Math.min(...P.poss) : 0;
+    items.push({ at: atHour(t0 + (7 - dow + f0) * DAY + 3 * 3600e3, h), title: f0 ? 'Séance du jour' : 'Nouvelle semaine', body: name + (f0 ? ' t’attend aujourd’hui.' : ' t’attend pour bien commencer la semaine.'), tag: 'day' });
   }
   // Programme de 30 jours : le jour à faire, à ton heure (aujourd'hui puis les 2 jours suivants).
   if (kindOn('p30')) {

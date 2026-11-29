@@ -55,7 +55,7 @@ function recordCalendar() {
   const start = now.getTime() - (((now.getDay() + 6) % 7) + 7 * 11) * DAY;
   const by = {};
   const recAt = new Set(allRecords().map((r) => r.at));
-  for (const w of state.workouts) { if (w.start < start) continue; const k = Math.floor((new Date(w.start).setHours(0, 0, 0, 0) - start) / DAY); by[k] = Math.max(by[k] || 0, recAt.has(w.start) ? 2 : 1); }
+  for (const w of state.workouts) { if (w.start < start) continue; const k = Math.round((new Date(w.start).setHours(0, 0, 0, 0) - start) / DAY); by[k] = Math.max(by[k] || 0, recAt.has(w.start) ? 2 : 1); }
   let cells = '';
   for (let wk = 0; wk < 12; wk++) for (let d = 0; d < 7; d++) { const k = wk * 7 + d, v = by[k] || 0, fut = start + k * DAY > Date.now(); cells += '<i class="rc' + (v === 2 ? ' pr' : v === 1 ? ' on' : '') + (fut ? ' fut' : '') + '" style="grid-column:' + (wk + 1) + ';grid-row:' + (d + 1) + '"></i>'; }
   const nPr = Object.values(by).filter((v) => v === 2).length;

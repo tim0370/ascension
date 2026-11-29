@@ -12,7 +12,7 @@ import { hint, $, esc, norm, plural, toNum, ui, ACTIONS, ICON, checkDark, rankSv
 import { routinesCard, viewWorkout, usualTime, tick, renderRest, keepAwake, onInput, feelPills } from './seance.js';
 import { progCard, progOn, isBeginner, todayList, nextInfo } from './programme.js';
 import { formeCard, painCard, forme, formeRing } from './forme.js';
-import { weekCard, lundiBanner, weekPlan } from './semaine.js';
+import { weekCard, lundiBanner, weekPlan, goalWord } from './semaine.js';
 import { campNow, checkCamp } from './campagne.js';
 import { monthChCard, paliersCard, duelCard, checkDuels, checkMonth, shareImage } from './defis.js';
 import { dojoView } from './dojo.js';
@@ -34,7 +34,7 @@ import { seasonCard, celebrateSeason, sheetSeason, seasonImage, season } from '.
 import { checkGoals, celebrateGoals, goalRow } from './objectifs.js';
 import { enablePush, disablePush, initPush, pushOn, notifHour, resync, KINDS as NKINDS } from './notif.js';
 import { viewProgress, hevyCard, rankTeaser, checkRankUp, photoDue, loadPhotos, onPhotoDate, radarSvg } from './progress.js';
-import { routeSvg, runRecords, routesAll, fmtTime } from './course.js';
+import { routeSvg, runRecords, routesAll, fmtTime, runLive } from './course.js';
 import { init3d } from './fig3d.js';
 import { viewExos } from './exos.js';
 import { homeCoach, homeTab } from './mascotte.js';
@@ -82,7 +82,7 @@ function formeTile() {
 }
 function weekTile() {
   const P = weekPlan(), today = P.days.find((d) => d.today);
-  const line = today.done.length ? 'Aujourd’hui : fait' : today.kind === 'seance' ? 'Aujourd’hui : séance' : today.kind === 'course' ? 'Aujourd’hui : course' : 'Aujourd’hui : repos';
+  const line = today.kind === 'seance' ? 'Aujourd’hui : séance' + (today.run ? ' + course' : '') : today.kind === 'course' ? 'Aujourd’hui : course' : today.done.length ? 'Aujourd’hui : fait' : 'Aujourd’hui : repos';
   return '<button type="button" class="glass card htile tap tint t-blue" data-act="plan"><span class="label violet">Semaine</span>'
     + '<span class="htn">' + Math.min(P.doneN, P.goal) + '<small> / ' + P.goal + '</small></span>'
     + '<span class="wdots">' + P.days.map((d) => '<i class="' + (d.done.length ? 'on' : '') + (d.today ? ' today' : '') + '"></i>').join('') + '</span>'
@@ -354,7 +354,7 @@ function sheetFlame() {
   const msg = st.weekDone ? 'Objectif de la semaine atteint : la flamme a grandi.'
     : st.using ? 'Cette semaine ne peut plus être finie : un bouclier va sauver ta flamme.'
       : st.lost ? (st.n ? 'Cette semaine ne peut plus être finie : la flamme repartira de zéro lundi.' : 'La semaine prochaine, vise ' + plural(st.goal, 'séance', 'séances') + ' pour l’allumer.')
-        : 'Encore ' + plural(st.need, 'séance', 'séances') + ' cette semaine, il reste ' + plural(st.left, 'jour', 'jours') + '.' + (st.danger ? ' C’est serré.' : '');
+        : 'Encore ' + plural(st.need, 'séance', 'séances') + ' cette semaine, il te reste ' + plural(st.left, 'créneau', 'créneaux') + ' dans tes jours.' + (st.danger ? ' C’est serré.' : '');
   let h = '<div class="col center" style="gap:8px"><span class="flame-big">' + ICON.flame + '</span><span class="big">' + plural(st.n, 'semaine', 'semaines') + '</span>'
     + '<span class="small mut" style="text-align:center">' + msg + '</span></div>'
     + '<section class="glass card col" style="gap:12px"><div class="row between"><span class="label violet">Cette semaine</span><span class="small mut">' + Math.min(st.cur, st.goal) + ' sur ' + st.goal + '</span></div><div class="week">' + days.map((d) => '<div class="day' + (d.done ? ' done' : '') + (d.today ? ' today' : '') + '"><span class="dot">' + (d.done ? checkDark : '') + '</span><span class="small">' + d.letter + '</span></div>').join('') + '</div></section>'
@@ -601,7 +601,7 @@ function sheetSub(k) {
   const pick = (act, attr, list, cur, fmt) => '<div class="slist">' + list.map((v) => '<button type="button" class="srow" data-act="' + act + '" ' + attr + '="' + v[0] + '"><span class="col grow" style="gap:1px"><span class="mt">' + v[1] + '</span>' + (v[2] ? '<span class="small mut">' + v[2] + '</span>' : '') + '</span>' + (String(v[0]) === String(cur) ? '<span class="tick">' + ICON.check + '</span>' : '') + '</button>').join('') + '</div>';
   let h = '';
   if (k === 'mode') h = '<h1 class="h1">Façon de t’entraîner</h1>' + pick('set-mode', 'data-m', MODES, modeNow()).replace(/data-act="set-mode"/g, 'data-act="set-mode" data-from="settings"');
-  if (k === 'goal') h = '<h1 class="h1">Objectif par semaine</h1>' + pick('set-goal', 'data-n', [2, 3, 4, 5, 6].map((n) => [n, plural(n, 'séance', 'séances'), n === 5 ? '4 séances + la course du dimanche' : '']), weekGoal()) + '<span class="small mut">La course compte. Atteindre ton objectif valide ta semaine : ta flamme continue (+150 XP).</span>';
+  if (k === 'goal') h = '<h1 class="h1">Objectif par semaine</h1>' + pick('set-goal', 'data-n', [2, 3, 4, 5, 6].map((n) => [n, plural(n, 'séance', 'séances'), n >= 3 ? goalWord(n) + ' du dimanche' : '']), weekGoal()) + '<span class="small mut">La course compte. Atteindre ton objectif valide ta semaine : ta flamme continue (+150 XP).</span>';
   if (k === 'rest') h = '<h1 class="h1">Repos par défaut</h1>' + pick('set-rest', 'data-s', [60, 90, 120, 150, 180].map((x) => [x, clock(x), x === 90 ? 'Le plus courant' : x >= 150 ? 'Pour la force, avec lest' : '']), rest0()) + '<span class="small mut">Tu peux aussi régler un repos différent pour chaque exercice pendant la séance (bouton ⋯).</span>';
   if (k === 'notif') {
     const off = state.settings.notifOff || {};
@@ -1165,6 +1165,15 @@ try {
     save();
   }
 } catch (e) { console.error('v46', e); }
+// v79 : son vrai rythme (29/11/2026) : 3 séances + la course = 4 par semaine, les jours possibles mercredi, vendredi,
+// samedi et dimanche, et le dimanche une séance puis la course. Appliqué une fois, seulement là où la v46 avait mis 5.
+try {
+  if (!state.settings.g79) {
+    state.settings.g79 = 1;
+    if (state.settings.weekGoal === 5 && state.settings.level !== 'debutant' && !state.settings.noProg && state.workouts.length >= 30) { state.settings.weekGoal = 4; state.settings.days = [2, 4, 5, 6]; state.settings.sunBoth = true; }
+    save();
+  }
+} catch (e) { console.error('v79', e); }
 if (state.active) { ui.tab = 'workout'; keepAwake(); }
 initSound();
 render();
@@ -1198,11 +1207,11 @@ async function forceUpdate() {
 
 let checking = false;
 async function checkUpdate() {
-  if (checking || state.active) return; // jamais en pleine séance
+  if (checking || state.active || runLive()) return; // jamais en pleine séance ni en pleine course
   checking = true;
   const v = await onlineVersion();
   checking = false;
-  if (v <= VERSION || state.active || $('sheet').firstElementChild) return;
+  if (v <= VERSION || state.active || runLive() || $('sheet').firstElementChild) return;
   // Une seule tentative automatique par ouverture, pour ne pas tourner en rond si le site n'est pas encore à jour.
   if (sessionStorage.getItem('maj') === String(v)) return;
   sessionStorage.setItem('maj', String(v));

@@ -136,6 +136,9 @@ export function save() {
   }
 }
 
+// Vrai si la séance est bien écrite dans le téléphone (après save()) : la course GPS s'en sert avant d'effacer sa copie de secours.
+export function isStored(id) { try { return (localStorage.getItem(KEY) || '').includes('"' + id + '"'); } catch (e) { return false; } }
+
 // Séances venues de Hevy (marquées, ou déjà importées avant la v34)
 export const isHevy = (w) => w.src === 'hevy' || /^h\d{9,}/.test(String(w.id));
 
