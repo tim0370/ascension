@@ -19,6 +19,7 @@ export const iaOn = (f) => { subs.add(f); return () => subs.delete(f); };
 export const iaState = () => ({ st, pct, err, mo: files ? Math.round(files.reduce((a, x) => a + x.n, 0) / 1e6) : 80 });
 export const iaWanted = () => !!(state.settings && state.settings.ia);
 
+const hex = async (b) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
 async function list() {
   // La liste en ligne d'abord (« fresh » : sw.js la laisse passer), pour voir tout de suite un fichier refait ; sinon celle gardée.
   if (!files) {
@@ -38,15 +39,22 @@ export function iaStart() {
       if (cacheOk()) {
         const c = await caches.open(IA_CACHE);
         const miss = [];
-        // Un fichier change de taille quand on refait l'IA (nouvelles phrases) : on le retélécharge.
-        const same = async (hit, x) => { if (!hit) return false; if (x.n < 2e6) return (await hit.clone().arrayBuffer()).byteLength === x.n; const n = hit.headers.get('X-N'); return !n || +n === x.n; };
+        // v85 : on compare l'EMPREINTE du contenu (h), pas seulement la taille : refait avec de nouvelles phrases mais les
+        // mêmes sujets, sujets.bin garde exactement la même taille et l'ancien restait dans le téléphone.
+        // Petits fichiers : empreinte recalculée sur la copie gardée. Gros fichiers (le modèle, qui ne change pas) : taille.
+        const same = async (hit, x) => {
+          if (!hit) return false;
+          if (x.n < 2e6) { const b = await hit.clone().arrayBuffer(); if (b.byteLength !== x.n) return false; return !x.h || (await hex(b)) === x.h; }
+          const h = hit.headers.get('X-H'); if (h && x.h) return h === x.h;
+          const n = hit.headers.get('X-N'); return !n || +n === x.n;
+        };
         for (const x of L) if (!(await same(await c.match(BASE + x.f), x))) miss.push(x);
         if (miss.length) {
           st = 'dl'; pct = 0; tell();
           const total = miss.reduce((a, x) => a + x.n, 0);
           let got = 0;
           for (const x of miss) {
-            const r = await fetch(BASE + x.f + '?v=' + x.n, { cache: 'no-store' });
+            const r = await fetch(BASE + x.f + '?v=' + (x.h || x.n), { cache: 'no-store' });
             if (!r.ok || !r.body) throw new Error('Téléchargement impossible (' + x.f + ')');
             const rd = r.body.getReader(), parts = [];
             for (;;) {
@@ -56,7 +64,7 @@ export function iaStart() {
               const p = Math.min(99, Math.floor((got / total) * 100));
               if (p !== pct) { pct = p; tell(); }
             }
-            await c.put(BASE + x.f, new Response(new Blob(parts), { headers: { 'Content-Type': x.f.endsWith('.mjs') ? 'text/javascript' : 'application/octet-stream', 'X-N': String(x.n) } }));
+            await c.put(BASE + x.f, new Response(new Blob(parts), { headers: { 'Content-Type': x.f.endsWith('.mjs') ? 'text/javascript' : 'application/octet-stream', 'X-N': String(x.n), 'X-H': x.h || '' } }));
           }
         }
       }
