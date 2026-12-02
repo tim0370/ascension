@@ -121,6 +121,53 @@ export function findExo(words) {
   for (const w of ws) if (COMMON[w]) return COMMON[w];
   return null;
 }
+// ---------- Les jours (v84) ----------
+// « demain », « après-demain », « samedi », « samedi prochain », « ce week-end », « dans 2 jours », « ce soir »,
+// et une durée : « pendant 5 jours », « une semaine », « jusqu'à dimanche ». off = jours à partir d'aujourd'hui.
+const WD = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const NUM = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, quinze: 15 };
+const nb = (x) => +x || NUM[x] || 0;
+const wdOf = (w) => WD.findIndex((n) => w === n || (n.length >= 6 && w.length >= 5 && near(w, n)));
+export function dayOf(words) {
+  const s = ' ' + words.join(' ') + ' ';
+  const ti = (new Date().getDay() + 6) % 7;
+  let off = null, len = 1, m, until = -1;
+  // « jusqu'à dimanche » : le jour de fin, pas le jour de départ
+  const um = / jusqu (a|au|a ce) ([a-z]+) /.exec(s);
+  if (um && wdOf(um[2]) >= 0) until = wdOf(um[2]);
+  const ws = words.filter((w, i) => !(um && w === um[2] && words[i - 1] && /^(a|au|ce)$/.test(words[i - 1])));
+  const s2 = ' ' + ws.join(' ') + ' ';
+  if (/ apres demain /.test(s2)) off = 2;
+  else if (/ demain /.test(s2)) off = 1;
+  else if ((m = / dans (\d{1,2}|un|une|deux|trois|quatre|cinq|six|sept|huit|dix|quinze) (jour|jours|semaine|semaines) /.exec(s2))) off = m[2].startsWith('semaine') ? nb(m[1]) * 7 : nb(m[1]);
+  else if (/ (week end|weekend|we) /.test(s2)) off = (5 - ti + 7) % 7;
+  else {
+    for (const w of ws) { const i = wdOf(w); if (i >= 0) { off = (i - ti + 7) % 7; if (off === 0 && / prochain/.test(s2)) off = 7; break; } }
+    if (off === null && / (aujourd hui|ce soir|ce matin|cet aprem|cet apres midi|tout a l heure) /.test(s2)) off = 0;
+  }
+  if ((m = / (pendant|pour|durant) (\d{1,2}|un|une|deux|trois|quatre|cinq|six|sept|huit|dix|quinze) (jour|jours|semaine|semaines) /.exec(s))) len = m[3].startsWith('semaine') ? nb(m[2]) * 7 : nb(m[2]);
+  else if (/ (toute la semaine|une semaine) /.test(s)) len = 7;
+  if (off === null && until < 0 && len === 1) return null;
+  if (until >= 0) { const st = off === null ? 0 : off; len = ((until - (ti + st) % 7 + 7) % 7) + 1; if (off === null) return { off: null, len, until }; }
+  if (off === null) return { off: null, len };
+  return { off: Math.min(off, 60), len: Math.max(1, Math.min(len, 21)) };
+}
+const NODAY = ['peux pas', 'pourrai pas', 'pourrais pas', 'pas pouvoir', 'pas dispo', 'pas disponible', 'serai pas', 'suis pas la', 'absent', 'je pars', 'pars en', 'part en', 'occupe', 'empeche', 'pas possible', 'impossible', 'pas le temps', 'pas de seance', 'pas m entrainer', 'pas faire ma seance', 'je bosse', 'je travaille', 'annule'];
+const YESDAY = ['finalement', 'je suis dispo', 'je serai dispo', 'je suis disponible', 'je serai disponible', 'je suis libre', 'je serai libre', 'je serai la', 'je peux quand meme'];
+const has = (s, L) => L.some((k) => s.includes(' ' + k + ' ') || s.includes(' ' + k));
+// Une question ou une phrase qui parle d'un jour précis.
+function dayRule(id, out, words) {
+  const s = ' ' + words.join(' ') + ' ';
+  let d = out.day;
+  // « jusqu'à dimanche », « pendant 5 jours » juste après « je pars samedi » : on complète.
+  if (d && d.off === null) { if (ctx.id === 'noday' && ctx.day) { d = out.day = d.until !== undefined ? { off: ctx.day.off, len: (((d.until - ((new Date().getDay() + 6) % 7 + ctx.day.off) % 7) + 7) % 7) + 1 } : { off: ctx.day.off, len: d.len }; return 'noday'; } out.day = null; return id; }
+  if (!d) return id;
+  if (has(s, NODAY) && !['pain', 'doms'].includes(id)) return 'noday';
+  if (has(s, YESDAY) && !/ pas /.test(s) && [null, 'today', 'tomorrow', 'week', 'hello', 'off', 'time'].includes(id)) return 'yesday';
+  if (id === 'time' && out.min !== null) return id;
+  if (!id || ['today', 'tomorrow', 'week', 'hello', 'off', 'who', 'time', 'thanks'].includes(id)) return d.off === 0 ? 'today' : 'day';
+  return id;
+}
 const ZONES = { epaul: 'epaules', poignet: 'poignets', coude: 'coudes', genou: 'genoux', dos: 'dos', lombaire: 'dos', rein: 'dos', chevill: 'chevilles' };
 
 // ---------- Comprendre ----------
@@ -130,12 +177,12 @@ export function scoresOf(text) {
   for (const [id, kws] of INTENTS) { let s = 0; for (const [kw, w] of kws) if (w && hit(words, kw)) s += w; if (s) sc.push([id, s]); }
   return sc;
 }
-let ctx = { id: null, exo: null };
-export function resetCtx() { ctx = { id: null, exo: null }; }
+let ctx = { id: null, exo: null, day: null };
+export function resetCtx() { ctx = { id: null, exo: null, day: null }; }
 // ai = avis de la petite IA (ia.js) : { id ou null, p, top } ; sans lui, seuls les mots-clés décident.
 export function understand(text, ai) {
   const words = clean(text);
-  const out = { words, exo: findExo(words), zone: null, min: null, scores: [] };
+  const out = { words, exo: findExo(words), zone: null, min: null, scores: [], day: dayOf(words) };
   for (const w of words) for (const z of Object.keys(ZONES)) if (w.startsWith(z)) out.zone = ZONES[z];
   const mm = /(\d{1,3})\s*(min|minute|mn)/.exec(text.toLowerCase()) || /(\d{1,3})\s*min/.exec(words.join(' '));
   const hh = /(\d)\s*(h|heure)/.exec(text.toLowerCase());
@@ -153,8 +200,11 @@ export function understand(text, ai) {
     // L'IA est sûre : elle décide. Elle hésite : les mots-clés gardent leur choix s'il fait partie de ses 2 premiers.
     if (ai.id) id = ai.id;
     else if (id && !ai.top.slice(0, 2).some((x) => x[0] === id) && ai.p >= 0.3) id = null;
-    if (id === 'off' || id === 'p30') { out.id = id; ctx = { id: null, exo: null }; return out; }
   }
+  // v84 : un jour précis (« samedi », « dans 2 jours je pars ») décide avant le reste.
+  id = dayRule(id, out, words);
+  if (['day', 'noday', 'yesday'].includes(id)) { out.id = id; ctx = { id, exo: null, day: out.day }; return out; }
+  if (ai && (id === 'off' || id === 'p30')) { out.id = id; ctx = { id: null, exo: null, day: null }; return out; }
   // Réglages fins
   if (id === 'time' && out.min === null && !hit(words, 'pas le temps') && !(ai && ai.id === 'time')) id = out.scores[1] && out.scores[1][1] >= 3 ? out.scores[1][0] : null;
   if (out.min !== null && (!id || ['time', 'today', 'tired'].includes(id))) id = 'time';
@@ -169,7 +219,7 @@ export function understand(text, ai) {
   // Suite de conversation : « et les dips ? », « et demain ? »
   if (!id && out.exo && ctx.exo) id = 'exo';
   if (!id && words.length <= 4 && ctx.id && out.exo) id = ctx.id;
-  if (id) ctx = { id, exo: out.exo || (['exo', 'stuck', 'record'].includes(id) ? ctx.exo : null) };
+  if (id) ctx = { id, exo: out.exo || (['exo', 'stuck', 'record'].includes(id) ? ctx.exo : null), day: null };
   out.id = id;
   if (id && ['exo', 'stuck', 'record'].includes(id) && !out.exo && ctx.exo) out.exo = ctx.exo;
   return out;

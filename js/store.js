@@ -504,7 +504,7 @@ export function importHevy(text) {
 }
 
 // ---------- Sauvegarde complète ----------
-export function exportJson() { return JSON.stringify({ app: 'ascension', version: 1, exported: Date.now(), workouts: state.workouts, settings: state.settings, quests: state.quests, routines: state.routines, prefs: state.prefs, body: state.body, rankSeen: state.rankSeen, feats: state.feats, goals: state.goals, prog: state.prog, rankV: state.rankV, measures: state.measures, checkins: state.checkins, pains: state.pains, food: state.food, camp: state.camp, p30: state.p30, p30end: state.p30end, mch: state.mch, duels: state.duels, trash: state.trash }); }
+export function exportJson() { return JSON.stringify({ app: 'ascension', version: 1, exported: Date.now(), workouts: state.workouts, settings: state.settings, quests: state.quests, routines: state.routines, prefs: state.prefs, body: state.body, rankSeen: state.rankSeen, feats: state.feats, goals: state.goals, prog: state.prog, rankV: state.rankV, measures: state.measures, checkins: state.checkins, pains: state.pains, noDays: state.noDays, food: state.food, camp: state.camp, p30: state.p30, p30end: state.p30end, mch: state.mch, duels: state.duels, trash: state.trash }); }
 export function importJson(text) {
   const data = JSON.parse(text);
   if (!data || data.app !== 'ascension' || !Array.isArray(data.workouts)) throw new Error("Ce fichier n'est pas une sauvegarde de l'app.");
@@ -522,6 +522,7 @@ export function importJson(text) {
   if (data.prog && (!state.prog || added >= state.workouts.length - added)) state.prog = data.prog;
   if (data.rankV) state.rankV = data.rankV;
   if (data.checkins && typeof data.checkins === 'object') state.checkins = Object.assign({}, data.checkins, state.checkins);
+  if (data.noDays && typeof data.noDays === 'object') state.noDays = Object.assign({}, data.noDays, state.noDays);
   if (data.food && typeof data.food === 'object') state.food = Object.assign({}, data.food, state.food);
   if (data.p30 && !state.p30) state.p30 = data.p30;
   if (Array.isArray(data.p30end) && !(state.p30end || []).length) state.p30end = data.p30end;

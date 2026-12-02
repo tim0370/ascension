@@ -19,6 +19,33 @@ const todo = (d) => d.kind === 'seance' || d.kind === 'course';
 // « 3 séances + la course » : la course du dimanche compte dans l'objectif.
 export const goalWord = (n) => (n >= 2 ? plural(n - 1, 'séance', 'séances') + ' + la course' : plural(n, 'séance', 'séances'));
 
+// ---------- Les jours où tu ne peux pas (v84, dits au coach) ----------
+// state.noDays = { 'AAAA-MM-JJ': date où tu l'as dit } : aucune séance n'y est prévue, le plan se refait autour.
+export const dayK = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+export const isBlocked = (ms) => !!(state.noDays || {})[dayK(ms)];
+const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+// off = jours à partir d'aujourd'hui, len = combien de jours. Renvoie les dates touchées.
+export function blockDays(off, len, on) {
+  const N = Object.assign({}, state.noDays || {}), out = [];
+  for (const k of Object.keys(N)) if (Date.now() - N[k] > 30 * DAY) delete N[k];
+  for (let i = 0; i < len; i++) { const a = addDays(today0(), off + i); out.push(a); if (on) N[dayK(a)] = Date.now(); else delete N[dayK(a)]; }
+  state.noDays = N; save();
+  return out;
+}
+// L'heure où tu t'entraînes d'habitude (médiane de tes 15 dernières séances), ou null s'il y en a moins de 5.
+export function usualHour() {
+  const L = state.workouts.filter((w) => counts(w) && !isRun(w) && w.exercises.length).sort((a, b) => b.start - a.start).slice(0, 15).map((w) => { const d = new Date(w.start); return d.getHours() + d.getMinutes() / 60; });
+  if (L.length < 5) return null;
+  L.sort((a, b) => a - b);
+  return L[Math.floor(L.length / 2)];
+}
+// Hier était un de tes jours possibles, sans séance, et il en reste à faire cette semaine : séance ratée.
+export function missedYesterday(P) {
+  P = P || weekPlan();
+  const ti = (new Date().getDay() + 6) % 7, y = P.days[ti - 1];
+  return y && !y.done.length && P.poss && P.poss.includes(y.i) && !y.blocked && P.left > 0 ? y : null;
+}
+
 // ---------- Le plan de la semaine ----------
 // Jours possibles (settings.days) : les seuls jours où une séance peut être prévue. Vide = tous les jours.
 // Le dimanche garde la course ; avec « séance + course le dimanche » (settings.sunBoth), il porte aussi une séance.
@@ -49,17 +76,17 @@ export function weekPlan() {
   for (let i = 0; i < 7; i++) {
     const a = addDays(mon, i), b = addDays(mon, i + 1);
     const ws = state.workouts.filter((w) => w.start >= a && w.start < b && counts(w)).sort((x, y) => x.start - y.start);
-    days.push({ i, a, name: NOMS[i], letter: LETTRES[i], done: ws, today: i === ti, past: i < ti, kind: ws.length ? 'done' : i < ti ? 'repos' : null });
+    days.push({ i, a, name: NOMS[i], letter: LETTRES[i], done: ws, today: i === ti, past: i < ti, blocked: isBlocked(a), kind: ws.length ? 'done' : i < ti ? 'repos' : null });
   }
   const doneN = days.reduce((n, d) => n + d.done.length, 0);
   const goal = weekGoal();
   let left = Math.max(0, goal - doneN);
   const poss = possibleDays(), both = sunBoth();
-  const ok = (d) => !poss || poss.includes(d.i);
+  const ok = (d) => (!poss || poss.includes(d.i)) && !d.blocked;
   const runDone = days.some((d) => d.done.some(isRun));
   const vit = rankInfo().q.slice().sort((a, b) => a.score - b.score)[0].id === 'vitesse';
   const sun = days[6];
-  if (!runDone) { sun.run = true; sun.runLabel = vit ? 'Course rapide' : 'Course'; sun.runSub = vit ? 'Ta vitesse est ta qualité la plus basse : vise ton allure record' : 'Endurance et vitesse'; if (left) left -= 1; }
+  if (!runDone && !sun.blocked) { sun.run = true; sun.runLabel = vit ? 'Course rapide' : 'Course'; sun.runSub = vit ? 'Ta vitesse est ta qualité la plus basse : vise ton allure record' : 'Endurance et vitesse'; if (left) left -= 1; }
   const lift = (d) => d.done.filter((w) => !isRun(w)).length;
   // Candidats : aujourd'hui (sans séance faite) et les jours d'après, seulement les jours possibles.
   let cand = days.filter((d) => d.i >= ti && ok(d) && !lift(d) && (d.i === 6 ? !sun.run || both : !d.done.length));
@@ -106,6 +133,7 @@ function sheetPlan() {
     if (d.done.length) { for (const w of d.done) h += '<button type="button" class="item" data-act="detail" data-id="' + esc(w.id) + '"><span class="kdot done"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">Fait · ' + esc(w.title) + '</span></div>' + ICON.chev + '</button>'; if (!todo(d)) continue; }
     if (d.kind === 'seance') h += '<button type="button" class="item" data-act="prog" data-type="' + d.type + '"><span class="kdot seance"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">' + esc(d.label) + ' · ' + esc(d.sub) + '</span></div>' + ICON.chev + '</button>';
     else if (d.kind === 'course') h += '<button type="button" class="item" data-act="gps"><span class="kdot course"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">' + esc(d.label) + ' · ' + esc(d.sub) + '</span></div>' + ICON.chev + '</button>';
+    else if (d.blocked && !d.past) h += '<button type="button" class="item" data-act="noday-undo" data-k="' + dayK(d.a) + '"><span class="kdot"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">Pas possible, tu l’as dit au coach · touche si finalement tu peux</span></div>' + ICON.chev + '</button>';
     else if (d.spare) h += '<button type="button" class="item" data-act="prog"><span class="kdot"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">Repos prévu · jour possible si un autre saute</span></div>' + ICON.chev + '</button>';
     else h += '<div class="item"><span class="kdot"></span><div class="col grow" style="gap:2px">' + head + '<span class="small mut">' + (d.past ? 'Repos' : 'Repos') + '</span></div></div>';
   }
@@ -185,6 +213,7 @@ function sheetLundi(mArg) {
 Object.assign(ACTIONS, {
   plan: () => sheetPlan(),
   'sun-both': () => { state.settings.sunBoth = !sunBoth(); save(); sheetPlan(); import('./app.js').then((a) => a.render()); },
+  'noday-undo': (el) => { const N = Object.assign({}, state.noDays || {}); delete N[el.dataset.k]; state.noDays = N; save(); if (document.querySelector('#sheet .dayfix')) sheetPlan(); import('./app.js').then((a) => a.render()); },
   'day-fix': (el) => { const i = +el.dataset.i, L = (state.settings.days || []).slice(); const k = L.indexOf(i); if (k >= 0) L.splice(k, 1); else L.push(i); state.settings.days = L.sort(); save(); sheetPlan(); import('./app.js').then((a) => a.render()); },
   vac: () => { const on = (state.settings.vac || 0) > Date.now(); const V = state.settings.vacs = state.settings.vacs || []; if (on) { if (V.length) V[V.length - 1][1] = Date.now(); state.settings.vac = 0; } else { state.settings.vac = Date.now() + 14 * DAY; V.push([Date.now(), state.settings.vac]); } save(); sheetPlan(); import('./app.js').then((a) => a.render()); },
   lundi: () => sheetLundi(0),

@@ -7,14 +7,16 @@ import { answerFor, answerTextAI, qLabel, suggest } from './coach.js';
 import { iaPicked, iaWanted } from './ia.js';
 import { resetCtx } from './cerveau.js';
 import { progCard, todayList } from './programme.js';
-import { weekCard, weekPlan } from './semaine.js';
+import { weekCard, weekPlan, usualHour, missedYesterday } from './semaine.js';
+import { activePains } from './forme.js';
+import { santeToday } from './sante.js';
 import { formeCard } from './forme.js';
 import { p30Card, status as p30Status } from './prog30.js';
 import { bossCard } from './boss.js';
 import { dailyQuests } from './quetes.js';
 import { rankCard } from './progress.js';
 import { rankInfo } from './stats.js';
-import { questRow } from './app.js';
+import { questRow, render } from './app.js';
 import { state } from './store.js';
 import { esc, ACTIONS, ICON } from './ui.js';
 
@@ -46,10 +48,27 @@ let last = 0;           // dernière activité (la discussion s'efface après 15
 let busy = false;
 const chatting = () => chat.length > 0;
 
+// v84 : le coach parle le premier, selon le moment : douleur à vérifier, juste après la séance, retour après
+// plusieurs jours, séance ratée hier, jour impossible, le matin, avant ton heure habituelle, le soir.
+const PAIN_AT = { epaules: 'aux épaules', poignets: 'aux poignets', coudes: 'aux coudes', genoux: 'aux genoux', dos: 'au bas du dos', chevilles: 'aux chevilles' };
+const hTxt = (h) => { const m = Math.round((h % 1) * 60 / 15) * 15; return Math.floor(h) + (m && m < 60 ? ' h ' + m : ' h'); };
+const mini = (act, lab, gold, extra) => '<button type="button" class="pill sm ' + (gold ? 'gold-btn' : 'glass') + '" data-act="' + act + '"' + (extra || '') + '>' + lab + '</button>';
 function context() {
-  const t0 = day0(Date.now());
+  const now = Date.now(), t0 = day0(now), hr = new Date(now).getHours();
   if (state.active) return { line: 'Ta séance est en cours. On la reprend ?', happy: false };
-  const done = state.workouts.some((w) => w.start >= t0 && !w.quick && !w.boss);
+  // Une douleur signalée un autre jour : il demande si ça va mieux (la séance s'adapte à la réponse).
+  const pn = activePains().filter((p) => p.d < t0);
+  if (pn.length) {
+    const ago = Math.round((t0 - day0(pn[0].d)) / DAY);
+    return { line: (ago <= 1 ? 'Hier' : 'Il y a ' + ago + ' jours') + ', tu avais mal ' + pn.map((p) => PAIN_AT[p.z] || '').join(' et ') + '. Ça va mieux ?', happy: false, btns: [mini('pain-ok', 'Ça va mieux', true), mini('pain-still', 'Encore mal')] };
+  }
+  const real = state.workouts.filter((w) => !w.quick && !w.boss);
+  const last = real.reduce((m, w) => (!m || w.start > m.start ? w : m), null);
+  const done = real.some((w) => w.start >= t0);
+  // Juste après la séance (moins de 2 h).
+  if (last && last.start >= t0 && now - (last.end || last.start) < 2 * 3600e3 && !last.exercises.every((e) => e.name === 'Running')) {
+    return { line: (last.grade ? 'Séance notée ' + last.grade + '. ' : 'Séance faite. ') + (last.prs ? plural2(last.prs, 'record') + ' battu' + (last.prs > 1 ? 's' : '') + '. ' : '') + 'Mange des protéines dans l’heure qui vient, et bois.', happy: true };
+  }
   // v79 : le plan de la semaine dit ce qui est prévu aujourd'hui (séance, course, les deux le dimanche, ou repos).
   let P = null; try { P = weekPlan(); } catch (e) { /* plan indisponible */ }
   const tp = P && P.days.find((d) => d.today);
@@ -57,18 +76,39 @@ function context() {
   if (done && tp && tp.kind === 'seance') return { line: 'Course faite. Il reste ta séance.', happy: false };
   if (done) return { line: 'Séance faite aujourd’hui. Bien joué.', happy: true };
   if (!state.workouts.length) return { line: 'Je suis ton coach. Demande-moi par quoi commencer.', happy: false };
+  // Retour après une longue pause : séance allégée (le programme le fait déjà tout seul).
+  const gap = last ? Math.floor((t0 - day0(last.start)) / DAY) : 0;
+  if (gap >= 10) return { line: 'Ça fait ' + gap + ' jours. On reprend en douceur : ta séance est allégée aujourd’hui, une série de moins partout.', happy: false, btns: [mini('hask', 'Ma séance du jour', true, ' data-q="today"')] };
+  const pas = (() => { const d = santeToday(); return d && d.pas >= 1000 ? d.pas : null; })();
+  const pasTxt = pas ? (pas >= 10000 ? pas.toLocaleString('fr-FR') + ' pas hier, belle journée. ' : pas.toLocaleString('fr-FR') + ' pas hier. ') : '';
+  if (tp && tp.blocked && !tp.done.length) {
+    const nxt = P.days.find((d) => d.i > tp.i && (d.kind === 'seance' || d.kind === 'course'));
+    return { line: 'Tu m’as dit que tu ne pouvais pas aujourd’hui.' + (nxt ? ' Prochaine séance : ' + nxt.name.toLowerCase() + '.' : ''), happy: false, btns: [mini('noday-undo', 'Finalement je peux', false, ' data-k="' + new Date(t0).getFullYear() + '-' + String(new Date(t0).getMonth() + 1).padStart(2, '0') + '-' + String(new Date(t0).getDate()).padStart(2, '0') + '"')] };
+  }
   if (tp && tp.kind === 'repos') {
     const nxt = P.days.find((d) => d.i > tp.i && (d.kind === 'seance' || d.kind === 'course'));
-    return { line: 'Repos aujourd’hui.' + (nxt ? ' Prochaine séance : ' + nxt.name.toLowerCase() + '.' : ' Ta semaine est faite.'), happy: false };
+    return { line: pasTxt + 'Repos aujourd’hui.' + (nxt ? ' Prochaine séance : ' + nxt.name.toLowerCase() + '.' : ' Ta semaine est faite.'), happy: false };
   }
-  if (tp && tp.kind === 'course') return { line: 'Aujourd’hui, c’est ta course.', happy: false };
+  if (tp && tp.kind === 'course') return { line: pasTxt + 'Aujourd’hui, c’est ta course.', happy: false };
   // Le soir (ancienne carte « Ce soir ») : le coach le dit lui-même.
   if (new Date().getHours() >= 21) {
     const later = P && P.days.find((d) => d.i > tp.i && (d.spare || d.kind === 'seance'));
     return { line: 'Il est tard : fais la version 10 minutes' + (later ? ', ou garde ta séance pour ' + later.name.toLowerCase() + '.' : '.'), happy: false };
   }
+  // Jour de séance : selon l'heure, comparée à ton heure habituelle.
+  if (tp && tp.kind === 'seance') {
+    const nm = '« ' + tp.label + ' »', u = usualHour(), h = hr + new Date(now).getMinutes() / 60;
+    const miss = missedYesterday(P);
+    if (miss) return { line: 'Pas de séance hier, pas grave : on la fait aujourd’hui. ' + nm + ' t’attend.', happy: false };
+    if (hr >= 5 && hr < 12) return { line: (hr < 10 ? 'Bien dormi ? ' : '') + pasTxt + nm + ' t’attend aujourd’hui' + (u !== null && u >= 12 ? ', vers ' + hTxt(u) + '.' : '.'), happy: false };
+    if (u !== null && h < u && u - h <= 2) return { line: 'Dans ' + (u - h < 1 ? 'moins d’une heure' : 'environ ' + Math.round(u - h) + ' h') + ', c’est ton heure habituelle. ' + nm + ' t’attend : mange léger d’ici là.', happy: false };
+    if (u !== null && h > u + 1) return { line: 'D’habitude, tu t’entraînes vers ' + hTxt(u) + '. Il est encore temps pour ' + nm + '.', happy: false };
+    if (u !== null && h < u - 2) return { line: nm + ' t’attend aujourd’hui, vers ' + hTxt(u) + '.', happy: false };
+    return { line: u !== null ? 'C’est l’heure : ' + nm + ' t’attend.' : nm + ' t’attend aujourd’hui.', happy: false };
+  }
   return { line: 'Qu’est-ce qu’on fait aujourd’hui ?', happy: false };
 }
+const plural2 = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 const hello = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Bonsoir' : 'Salut'; };
 
 function bubbleHtml(m) {
@@ -85,7 +125,7 @@ export function homeCoach(rest) {
   try { sg = suggest(); } catch (e) { sg = ['today', 'short', 'muscle']; }
   return '<section class="mhero' + (on ? ' on' : '') + '" id="mhero">'
     + '<button type="button" class="masc' + (c.happy ? ' happy' : '') + '" id="masc" data-act="masc-poke" aria-label="Le coach : touche-moi pour me poser une question">' + mascotSvg() + '</button>'
-    + '<div class="mgreet"><span class="mhi">' + hello() + '</span><span class="msub">' + esc(c.line) + '</span></div>'
+    + '<div class="mgreet"><span class="mhi">' + hello() + '</span><span class="msub">' + esc(c.line) + '</span>' + (c.btns && !on ? '<div class="row wrap mbtns">' + c.btns.join('') + '</div>' : '') + '</div>'
     + '<div class="chat hchat" id="hchat" aria-live="polite">' + chat.map(bubbleHtml).join('') + '</div>'
     + '<form class="askrow mask" id="hform"><input class="textin" id="hq" placeholder="Pose-moi une question…" aria-label="Pose une question au coach" autocomplete="off" enterkeyhint="send">'
     + '<button type="submit" class="pill gold-btn" aria-label="Envoyer">' + ICON.up + '</button></form>'
@@ -223,7 +263,7 @@ Object.assign(ACTIONS, {
   hask: (el) => homeAsk(el.dataset.q, el.dataset.arg, el.dataset.l),
   'coach-ask': (el) => { if (!$('coachchat') && $('hchat')) { if (el.dataset.pick) iaPicked(el.dataset.q); homeAsk(el.dataset.q, el.dataset.arg, el.dataset.l); } else origAsk(el); },
   'coach-go': (el) => { if (!$('coachchat')) { chat = []; resetCtx(); } origGo(el); },
-  hclose: () => { chat = []; resetCtx(); busy = false; const b = $('hchat'); if (b) b.innerHTML = ''; setOn(false); mood(''); window.scrollTo({ top: 0, behavior: 'smooth' }); },
+  hclose: () => { chat = []; resetCtx(); busy = false; const b = $('hchat'); if (b) b.innerHTML = ''; setOn(false); mood(''); window.scrollTo({ top: 0, behavior: 'smooth' }); render(); },
   // Pendant une discussion, toucher le bonhomme la ferme (et remet l'accueil).
   'masc-poke': () => { if (chatting() || ($('mhero') && $('mhero').classList.contains('on'))) { ACTIONS.hclose(); return; } mood('poke'); setTimeout(() => { const m = $('masc'); if (m) m.classList.remove('poke'); }, 900); const q = $('hq'); if (q && !busy) q.focus({ preventScroll: true }); },
 });

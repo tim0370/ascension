@@ -11,7 +11,7 @@ import { beep, wakeAudio, initSound, soundError } from './sound.js';
 import { hint, $, esc, norm, plural, toNum, ui, ACTIONS, ICON, checkDark, rankSvg, emblem, toast, toastUndo, sheet, closeSheet, closeSheet2, closeBtn, copyText, titleOf, VERSION, ring, chartSvg, burst, buzz } from './ui.js';
 import { routinesCard, viewWorkout, usualTime, tick, renderRest, keepAwake, onInput, feelPills } from './seance.js';
 import { progCard, progOn, isBeginner, todayList, nextInfo } from './programme.js';
-import { formeCard, painCard, forme, formeRing } from './forme.js';
+import { formeCard, painCard, forme, formeRing, activePains } from './forme.js';
 import { weekCard, lundiBanner, weekPlan, goalWord } from './semaine.js';
 import { campNow, checkCamp } from './campagne.js';
 import { monthChCard, paliersCard, duelCard, checkDuels, checkMonth, shareImage } from './defis.js';
@@ -137,7 +137,8 @@ function viewHome() {
     // La dernière séance du jour (s'il y en a eu deux, on montre la plus récente).
     const doneToday = state.workouts.filter((w) => w.start >= t0 && !w.boss && !w.quick && w.exercises.some((e) => e.name !== 'Running')).sort((a, b) => b.start - a.start)[0];
     if (!state.settings.modeSet && state.workouts.length < 30) h += modeCard();
-    h += painCard();
+    // v84 : une douleur d'un autre jour, c'est le coach qui demande (boutons sous sa phrase) : pas deux fois.
+    if (!(masc && activePains().some((p) => p.d < t0))) h += painCard();
     const fc = has && progOn() && show('forme');
     // v73 : avec le coach, la séance du jour arrive dans sa réponse (« Ma séance du jour »), plus sur l'accueil.
     h += doneToday && progOn() ? doneCard(doneToday) : progOn() ? (masc ? '' : progCard(true, !!doneToday, fc)) : routinesCard();

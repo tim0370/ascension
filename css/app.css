@@ -1585,3 +1585,6 @@ html.light .rnorth { background: rgba(255, 255, 255, 0.85); }
 .cid.c1 { --c: #FF5A6E; } .cid.c2 { --c: #FF8A4C; } .cid.c3 { --c: #FFB03B; } .cid.c4 { --c: #9ADB6A; } .cid.c5 { --c: #3FD69B; }
 .tag.santetag { background: rgba(255, 90, 110, 0.15); color: #FF7A8A; }
 html.light .cid { background: #fff; }
+
+/* v84 : boutons sous la phrase du coach (douleur, reprise, jour impossible) */
+.mbtns { gap: 8px; margin-top: 4px; justify-content: center; }

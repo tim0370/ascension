@@ -905,6 +905,13 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 84, items: [
+    'Le coach parle le premier, selon le moment : le matin, avant ton heure habituelle, juste après ta séance, le lendemain d’une séance ratée, ou quand tu reviens après une pause.',
+    'Il se souvient : dis-lui « j’ai mal à l’épaule », il te redemande le lendemain si ça va mieux. Dis « je peux pas mercredi » ou « dans 2 jours je pars jusqu’à dimanche » : ta semaine se refait autour.',
+    'Pose-lui une question sur un jour : « et samedi ? », « demain je fais quoi ? », « ce soir ».',
+    'Le mot du coach dans tes notifications, une fois par jour au plus : une douleur à vérifier, une séance à rattraper ou un record à ta portée.',
+    'Réparé : la notification de fin de repos arrive de nouveau quand tu quittes l’app.',
+  ] },
   { v: 83, items: [
     'Bilan du matin en un seul écran : ta nuit, puis courbatures, énergie et stress en une touche chacun. 10 secondes. Pouls et réaction deviennent des options.',
     'Apple Santé : un Raccourci de ton iPhone remplit ta nuit et tes pas tout seul quand ton mode Sommeil se coupe, et le rappel du bilan arrive pile à ton réveil (Réglages, Apple Santé).',

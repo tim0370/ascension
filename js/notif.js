@@ -7,8 +7,9 @@
 import { state, save, exoName } from './store.js';
 import { ACTIONS, toast } from './ui.js';
 import { streak } from './quetes.js';
-import { TYPES, nextType, testDue } from './programme.js';
-import { weekPlan } from './semaine.js';
+import { TYPES, nextType, testDue, plan } from './programme.js';
+import { weekPlan, missedYesterday } from './semaine.js';
+import { activePains, predictions } from './forme.js';
 import { status as p30Status, dayPlan as p30Day } from './prog30.js';
 import { santeRecent, dayKey } from './sante.js';
 
@@ -33,6 +34,7 @@ export const KINDS = [
   ['p30', 'Programme de 30 jours', 'À ton heure, si le jour du programme n’est pas fait.'],
   ['sunday', 'Semaine pas encore validée', 'Le dimanche à 17 h, s’il te manque une séance ou la course.'],
   ['monday', 'Lundi : ta semaine et ton ombre', 'Le lundi à midi : le bilan de ta semaine et le nouveau défi.'],
+  ['coach', 'Le mot du coach', 'Une fois par jour au plus : une douleur à vérifier, une séance à rattraper ou un record à ta portée.'],
   ['matin', 'Bilan du matin', 'Dès que ton mode Sommeil se coupe (avec le Raccourci Apple Santé), sinon du lundi au jeudi à 7 h 10.'],
 ];
 const kindOn = (k) => !(state.settings.notifOff || {})[k];
@@ -111,6 +113,35 @@ export function planItems(withRest) {
       if (at.getTime() <= now) continue;
       if (k === 0 && (state.checkins || {})[dayKey(now)]) continue;
       items.push({ at: at.getTime(), title: 'Bilan du matin', body: 'Ta nuit, puis 3 touchers. 10 secondes.', tag: 'matin' });
+    }
+  }
+  // v84 : le mot du coach, UNE fois par jour au plus. Dans le rappel de séance s'il y en a un ce jour-là, sinon seul.
+  if (kindOn('coach')) {
+    const PAIN_AT = { epaules: 'aux épaules', poignets: 'aux poignets', coudes: 'aux coudes', genoux: 'aux genoux', dos: 'au bas du dos', chevilles: 'aux chevilles' };
+    let pains = [], recs = [], miss = null;
+    try { pains = activePains(); recs = predictions().filter((p) => p.soon); miss = P && missedYesterday(P); } catch (e) { /* rien */ }
+    for (let k = 0; k <= 2; k++) {
+      const ds = midnight(t0 + k * DAY + 3 * 3600e3);
+      let msg = null;
+      // Douleur : le lendemain du jour où tu l'as dite (et chaque jour tant que tu réponds « encore mal »).
+      const pz = pains.filter((p) => (k === 0 ? p.d < t0 : midnight(p.d) === midnight(ds - 12 * 3600e3)));
+      if (pz.length) msg = 'Tu avais mal ' + pz.map((p) => PAIN_AT[p.z] || '').join(' et ') + '. Ça va mieux ? Dis-le au coach : ta séance s’adapte.';
+      else {
+        const dd = P && P.days.find((x) => midnight(x.a + 3 * 3600e3) === ds);
+        if (dd && dd.kind === 'seance' && !dd.done.length) {
+          if (k === 0 && miss) msg = 'Pas de séance hier : on la rattrape aujourd’hui.';
+          else {
+            let names = []; try { names = plan(dd.type, '').map((e) => e.name); } catch (e) { /* rien */ }
+            const r = recs.find((p) => names.includes(p.name));
+            if (r) msg = 'Record à ta portée : ' + exoName(r.name) + ', ' + r.text;
+          }
+        }
+      }
+      if (!msg) continue;
+      const same = items.find((x) => x.tag === 'day' && midnight(x.at) === ds);
+      if (same) { same.body = (same.body.replace(/ Ta flamme.*$/, '') + ' ' + msg).slice(0, 180); continue; }
+      const at = atHour(ds + 3 * 3600e3, pz.length ? 10 : h);
+      if (at > now) items.push({ at, title: 'Le mot du coach', body: msg, tag: 'coach' });
     }
   }
   return items.sort((x, y) => x.at - y.at).slice(0, 28);
@@ -197,7 +228,11 @@ let restKey = '';
 function restWatch() {
   if (!pushOn() || !state.settings.pushId || !kindOn('rest')) return;
   const a = state.active, r = a && a.rest;
-  const want = r && !r.rang && document.visibilityState === 'visible' && r.end - Date.now() > 4000 ? String(r.end) : '';
+  // v84 : app cachée = on GARDE le rappel. Avant, une seconde après avoir quitté l'app, ce minuteur (qui tourne
+  // encore un peu en arrière-plan sur iPhone) renvoyait la liste sans le repos et annulait le rappel.
+  // On ne l'annule que si l'app est à l'écran dans les 4 dernières secondes (le bip prend le relais).
+  const hidden = document.visibilityState !== 'visible';
+  const want = r && !r.rang && r.end > Date.now() && (hidden || r.end - Date.now() > 4000) ? String(r.end) : '';
   if (want === restKey) return;
   restKey = want;
   syncPlan(!!want);

@@ -9,7 +9,7 @@ import { forme, charge, lightAdvice, lightWeek, activePains, PAINS, predictions,
 import { tally } from './bilan.js';
 import { understand, closest, resetCtx, clean, scoresOf } from './cerveau.js';
 import { iaGuess, iaNote, iaPicked, iaState } from './ia.js';
-import { weekPlan } from './semaine.js';
+import { weekPlan, blockDays, possibleDays, sunBoth } from './semaine.js';
 import { bodyStats, ZONES, musclesOf } from './corps.js';
 import { rankInfo, balance, bodyLog } from './stats.js';
 import { streak, dailyQuests } from './quetes.js';
@@ -412,7 +412,7 @@ function answer(id, arg) {
     if (arg === 'dos') t.push('Gainage serré à chaque exercice, pas de russian twist ni de rowing lourd pour l’instant.');
     if (arg === 'chevilles') t.push('Pas de course ni de sauts : marche ou vélo si tu veux bouger.');
     t.push('Douleur vive, gonflement, ou qui dure plus d’une semaine : médecin ou kiné. Je ne remplace pas un avis médical.');
-    import('./app.js').then((a) => a.render());
+    refresh();
     return { text: t, btns: [btn('prog', 'Voir ma séance adaptée', '', true)] };
   }
   if (id === 'food') {
@@ -434,6 +434,7 @@ function answer(id, arg) {
   }
   if (id === 'tomorrow') {
     const P = weekPlan(), ti = (new Date().getDay() + 6) % 7;
+    if (ti < 6) return dayAnswer('day', { off: 1, len: 1 });
     if (ti === 6) return { text: ['Demain, c’est lundi : une nouvelle semaine commence. Ton plan se refait tout seul, la première séance sera « ' + label(nextType()) + ' ».', 'Ce soir : prépare ton sac et couche-toi tôt.'] };
     const d = P.days[ti + 1];
     const t = ['Demain (' + d.name.toLowerCase() + ') : ' + (d.kind === 'seance' ? d.label + ', ' + d.sub + '.' : d.kind === 'course' ? d.label.toLowerCase() + '.' : d.spare ? 'repos prévu, mais c’est un jour possible si une séance a sauté.' : 'repos prévu.')];
@@ -514,6 +515,66 @@ function answer(id, arg) {
 }
 // ---------- Aides pour les réponses ----------
 const hit = (words, w) => Array.isArray(words) && words.some((x) => x.startsWith(w));
+
+// ---------- Un jour précis (v84) : « et samedi ? », « je peux pas mercredi », « dans 2 jours je pars » ----------
+// Redessine l'app, sauf pendant la discussion de l'accueil (elle se redessine en la fermant) : sinon la réponse s'affichait deux fois.
+const refresh = () => { if (!document.getElementById('hchat') || !document.querySelector('#hchat .cb')) import('./app.js').then((a) => a.render()); };
+const JN = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const dAt = (off) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off); return d; };
+const dTxt = (off) => { const d = dAt(off); return JN[(d.getDay() + 6) % 7] + ' ' + d.getDate(); };
+const dWhen = (off) => (off === 0 ? 'aujourd’hui' : off === 1 ? 'demain' : off === 2 ? 'après-demain' : dTxt(off));
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function dayPlanTxt(P, d) {
+  if (d.done.length && d.kind !== 'seance' && d.kind !== 'course') return 'déjà fait';
+  if (d.kind === 'seance') return '« ' + d.label + ' », ' + d.sub;
+  if (d.kind === 'course') return d.label.toLowerCase();
+  if (d.blocked) return 'rien de prévu, tu m’as dit que tu ne pouvais pas';
+  if (d.spare) return 'repos prévu, mais c’est un jour possible si une séance saute';
+  return P.poss && !P.poss.includes(d.i) ? 'repos, ce n’est pas un de tes jours possibles' : 'repos prévu';
+}
+function weekLeftTxt(P, from) {
+  const L = P.days.filter((d) => d.i >= from && (d.kind === 'seance' || d.kind === 'course') && !(d.kind === 'course' && d.done.length));
+  return L.map((d) => (d.today ? 'aujourd’hui' : d.name.toLowerCase()) + (d.kind === 'course' ? ' (la course)' : ' (' + d.label + (d.run ? ' puis la course' : '') + ')')).join(', ');
+}
+function dayAnswer(id, day, words) {
+  const off = day && day.off != null ? day.off : 1, len = day && day.len ? day.len : 1;
+  const ti = (new Date().getDay() + 6) % 7;
+  if (id === 'noday') {
+    blockDays(off, len, true);
+    const P = weekPlan();
+    const t = ['C’est noté : pas de séance ' + (len > 1 ? 'de ' + dTxt(off) + ' à ' + dTxt(off + len - 1) : off <= 1 ? dWhen(off) : dTxt(off)) + '.'];
+    if (ti + off <= 6) {
+      const L = weekLeftTxt(P, ti);
+      t.push(L ? 'Ta semaine est refaite : ' + L + '.' : P.left ? '' : 'Ta semaine est déjà faite, rien ne change.');
+      if (P.missing) t.push(plural(P.missing, 'séance ne rentre', 'séances ne rentrent') + ' plus cette semaine. Ajoute un jour possible dans ta semaine, ou fais la version 10 minutes un autre jour : ta flamme compte les vraies séances.');
+    } else t.push('C’est la semaine prochaine : je m’en souviendrai quand ton plan se refera, lundi.');
+    const btns = [btn('plan', 'Ma semaine', '', true), btn('noday-cancel', 'Annuler', ' data-o="' + off + '" data-l="' + len + '"')];
+    if (len >= 5) { t.push('Tu pars longtemps : le mode vacances demande 3 séances courtes par semaine et garde ta flamme.'); btns.push(btn('vac', 'Mode vacances')); }
+    else if (len === 1 && hit(words, 'par')) t.push('Tu pars combien de temps ? Dis-moi « jusqu’à dimanche » ou « pendant 5 jours ».');
+    refresh();
+    return { text: t.filter(Boolean), btns };
+  }
+  if (id === 'yesday') {
+    blockDays(off, len, false);
+    const P = weekPlan(), d = ti + off <= 6 ? P.days[ti + off] : null;
+    refresh();
+    return { text: ['Noté : ' + (len > 1 ? 'de ' + dTxt(off) + ' à ' + dTxt(off + len - 1) : off <= 1 ? dWhen(off) : dTxt(off)) + ', tu peux de nouveau.'].concat(d ? [cap(off <= 1 ? dWhen(off) : dTxt(off)) + ' : ' + dayPlanTxt(P, d) + '.'] : []), btns: [btn('plan', 'Ma semaine', '', true)] };
+  }
+  if (off === 0) return answer('today');
+  if (ti + off <= 6) {
+    const P = weekPlan(), d = P.days[ti + off];
+    const t = [cap(dWhen(off)) + (off <= 2 ? ' (' + d.name.toLowerCase() + ')' : '') + ' : ' + dayPlanTxt(P, d) + '.'];
+    if (d.kind === 'seance' && off === 1) t.push(forme().score < 60 ? 'Ta forme est moyenne : vise 8 h 30 de sommeil cette nuit pour arriver frais.' : 'Une bonne nuit, et tu pourras pousser.');
+    const btns = [btn('plan', 'Ma semaine', '', true)];
+    if (d.blocked) btns.push(btn('coach-ask', 'Finalement je peux', ' data-q="yesday" data-arg="' + off + '" data-l="Finalement je peux ' + dWhen(off) + '"'));
+    else if (d.kind === 'seance' || d.spare) btns.push(btn('coach-ask', 'Je ne pourrai pas', ' data-q="noday" data-arg="' + off + '" data-l="Je ne pourrai pas ' + dWhen(off) + '"'));
+    return { text: t, btns };
+  }
+  const wd = (ti + off) % 7, poss = possibleDays(), bl = (state.noDays || {})[(() => { const d = dAt(off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })()];
+  const t = [cap(dWhen(off)) + ', c’est la semaine prochaine : ton plan se refait le lundi.'];
+  t.push(bl ? 'Tu m’as dit que tu ne pouvais pas : rien n’y sera prévu.' : wd === 6 ? 'Le dimanche, c’est ta course' + (sunBoth() ? ', et une séance avant.' : '.') : poss && !poss.includes(wd) ? 'Ce n’est pas un de tes jours possibles : repos.' : 'C’est un de tes jours possibles : une séance y sera sans doute prévue.');
+  return { text: t, btns: [btn('plan', 'Ma semaine', '', true)].concat(bl ? [] : [btn('coach-ask', 'Je ne pourrai pas', ' data-q="noday" data-arg="' + off + '" data-l="Je ne pourrai pas ' + dWhen(off) + '"')]) };
+}
 const dkeyNow = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const monday0Now = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
 const dateTxt = (ms) => new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
@@ -586,7 +647,7 @@ function monthTxt(w) {
 const whenTxt2 = (p) => (p.soon ? 'dès ta prochaine séance' : 'vers le ' + dateTxt(p.at));
 
 // Ce que le coach dit quand il ne comprend pas : il propose ce qui s'en approche.
-const LBL = Object.fromEntries([['quests', 'Mes quêtes du jour'], ['boss', 'Mon ombre'], ['p30', 'Mon défi de 30 jours'], ['tomorrow', 'Et demain ?'], ['time', 'J’ai peu de temps'], ['weight', 'Mon poids'], ['pulse', 'Mon pouls'], ['stats', 'Mes chiffres'], ['doms', 'Des courbatures'], ['rest', 'Le repos'], ['warmup', 'L’échauffement'], ['stretch', 'Les étirements'], ['pullup', 'Le dos sans barre'], ['stress', 'Je suis stressé'], ['method', 'Séries et repos'], ['skill', 'Les figures'], ['progress', 'Progresser'], ['exo', 'Un exercice']].concat(Q));
+const LBL = Object.fromEntries([['day', 'Un autre jour'], ['noday', 'Je ne pourrai pas'], ['yesday', 'Finalement je peux'], ['quests', 'Mes quêtes du jour'], ['boss', 'Mon ombre'], ['p30', 'Mon défi de 30 jours'], ['tomorrow', 'Et demain ?'], ['time', 'J’ai peu de temps'], ['weight', 'Mon poids'], ['pulse', 'Mon pouls'], ['stats', 'Mes chiffres'], ['doms', 'Des courbatures'], ['rest', 'Le repos'], ['warmup', 'L’échauffement'], ['stretch', 'Les étirements'], ['pullup', 'Le dos sans barre'], ['stress', 'Je suis stressé'], ['method', 'Séries et repos'], ['skill', 'Les figures'], ['progress', 'Progresser'], ['exo', 'Un exercice']].concat(Q));
 
 const clockP = (s) => { s = Math.round(s); return Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0'); };
 
@@ -664,6 +725,7 @@ export function answerFor(id, arg) {
 }
 function answerFor0(id, arg) {
   if (id === 'p30') return p30Answer();
+  if (['day', 'noday', 'yesday'].includes(id)) return dayAnswer(id, { off: +arg || 0, len: 1 }, []);
   if (id === 'pain' && !arg) return { text: ['Où as-tu mal ? Pendant 7 jours, je retirerai de tes séances les exercices qui sollicitent cette zone.'], btns: Object.keys(PAINS).map((k) => btn('coach-ask', PAINS[k], ' data-q="pain" data-arg="' + k + '" data-l="' + PAINS[k] + '"')).join('') };
   return answer(id, arg);
 }
@@ -765,7 +827,7 @@ function followUp(text) {
   return { text: ['« ' + label(type) + ' » en version ' + nm + ' : environ ' + (f[0] === 'dix' ? 10 : minutes(L, false)) + ' minutes, ' + plural(L.length, 'exercice', 'exercices') + '.', L.slice(0, 4).map((e) => exoName(e.name)).join(', ') + (L.length > 4 ? '…' : '.')], btns: modeBtns(type, f[0]), _id: 'today', fu: true };
 }
 // Sous chaque réponse, une ou deux questions pour continuer (celles qu'on se pose souvent juste après).
-const NEXT = { today: ['tomorrow', 'tired'], tomorrow: ['week', 'today'], week: ['today', 'boss'], time: ['today'], short: ['today'], tired: ['sleep', 'light'], sleep: ['tired', 'today'], motiv: ['today', 'quests'], record: ['stuck', 'today'], stuck: ['method', 'weak'], progress: ['weak', 'method'], weak: ['progress', 'rank'], success: ['week'], rank: ['weak', 'record'], muscle: ['food', 'method'], run: ['week', 'record'], light: ['week', 'tired'], rest: ['stretch', 'week'], doms: ['stretch', 'today'], food: ['weight', 'muscle'], weight: ['food', 'muscle'], forme: ['today', 'sleep'], pulse: ['forme'], stats: ['record', 'rank'], warmup: ['stretch', 'today'], stretch: ['warmup'], pullup: ['muscle'], stress: ['sleep', 'time'], method: ['stuck', 'rest'], skill: ['progress'], hello: ['today', 'quests'], thanks: ['today'], who: ['today', 'week'], exo: ['record', 'stuck'], quests: ['boss', 'today'], boss: ['quests', 'record'], p30: ['today'] };
+const NEXT = { today: ['tomorrow', 'tired'], tomorrow: ['week', 'today'], week: ['today', 'boss'], time: ['today'], short: ['today'], tired: ['sleep', 'light'], sleep: ['tired', 'today'], motiv: ['today', 'quests'], record: ['stuck', 'today'], stuck: ['method', 'weak'], progress: ['weak', 'method'], weak: ['progress', 'rank'], success: ['week'], rank: ['weak', 'record'], muscle: ['food', 'method'], run: ['week', 'record'], light: ['week', 'tired'], rest: ['stretch', 'week'], doms: ['stretch', 'today'], food: ['weight', 'muscle'], weight: ['food', 'muscle'], forme: ['today', 'sleep'], pulse: ['forme'], stats: ['record', 'rank'], warmup: ['stretch', 'today'], stretch: ['warmup'], pullup: ['muscle'], stress: ['sleep', 'time'], method: ['stuck', 'rest'], skill: ['progress'], hello: ['today', 'quests'], thanks: ['today'], who: ['today', 'week'], exo: ['record', 'stuck'], quests: ['boss', 'today'], boss: ['quests', 'record'], p30: ['today'], day: ['today'], noday: ['today'], yesday: ['today'] };
 export function withNext(id, a) {
   if (!a || !id) return a;
   lastTopic = { id, at: Date.now() };
@@ -794,6 +856,7 @@ export function answerText(text, ai) {
     if (tech) a = tech;
     else if (/ 30 jour/.test(w30) || (/ defi | 50 /.test(w30) && state.p30 && !['quests', 'boss'].includes(u.id))) a = p30Answer();
     else if (u.id === 'p30') a = p30Answer();
+    else if (['day', 'noday', 'yesday'].includes(u.id)) a = dayAnswer(u.id, u.day, u.words);
     else if (u.id === 'pain') a = u.zone ? answer('pain', u.zone) : { text: ['Où as-tu mal ? Je retirerai de tes séances, pendant 7 jours, les exercices qui sollicitent cette zone.'], btns: Object.keys(PAINS).map((k) => btn('coach-ask', PAINS[k], ' data-q="pain" data-arg="' + k + '" data-l="' + PAINS[k] + '"')).join('') };
     else if (u.id === 'exo' || ((u.id === 'stuck' || u.id === 'record') && u.exo)) a = exoAnswer(u.exo);
     else if (u.id === 'progress') a = answer('stuck');
@@ -820,4 +883,5 @@ Object.assign(ACTIONS, {
   'coach-tab': (el) => { ui.tab = el.dataset.tab; ui.enter = true; import('./app.js').then((a) => { a.render(); }); document.getElementById('sheet').innerHTML = ''; document.body.classList.remove('locked'); },
   'coach-ask': (el) => { if (el.dataset.pick) iaPicked(el.dataset.q); ask(el.dataset.q, el.dataset.arg, el.dataset.l); },
   'coach-go': (el) => { ACTIONS['prog-start'](el); },
+  'noday-cancel': (el) => { blockDays(+el.dataset.o, +el.dataset.l, false); import('./app.js').then((a) => a.render()); import('./ui.js').then((u) => u.toast('Annulé : ces jours redeviennent possibles')); },
 });
