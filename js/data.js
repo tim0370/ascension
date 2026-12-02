@@ -905,6 +905,10 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 88, items: [
+    'Le niveau disparaît : il disait seulement combien tu t’entraînes, pas à quel point tu es fort, et il contredisait ton rang. En haut de l’app, c’est maintenant ton rang, avec la barre vers le rang suivant.',
+    'Ton XP ne se perd pas : tout ton XP à vie est dans Progrès, et l’XP du mois remplit la saison (Défis, partie Mois). En fin de séance, tu vois ton palier de saison.',
+  ] },
   { v: 87, items: [
     'Choisis ton personnage parmi 9 légendes (Musashi, Kintarō, Benkei, Daruma…). Son emblème devient celui de ton profil, et l’app s’ouvre sur lui au milieu des flammes. Tu peux changer dans les Réglages, partie Profil.',
     'Les pompes au max de Full Body A et B sont mises de côté pendant ton défi pompes de 30 jours. Elles reviennent toutes seules à la fin.',

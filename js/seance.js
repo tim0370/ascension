@@ -11,6 +11,7 @@ import { TESTS, percentile } from './test.js';
 import { dailyQuests, feats } from './quetes.js';
 import { beep, wakeAudio } from './sound.js';
 import { bodyLog } from './stats.js';
+import { season, TIER_XP, TIERS } from './saison.js';
 import {
   state, save, exoName, lastSets, kindOf, sorted, xpOf, totalXp, levelInfo, countPrs, isRecord,
   fr, dur, clock, dateFr, setText, isBand, exoHistory, routines, measureOf, lestOf, restOf, setPref, prefOf,
@@ -802,9 +803,12 @@ async function shareImage(w) {
 
 function sheetSummary(w, label, xpBefore, qNew, fNew) {
   const xpAfter = totalXp();
-  const before = levelInfo(xpBefore), after = levelInfo(xpAfter);
   const gained = xpAfter - xpBefore;
-  const levelUp = after.level > before.level;
+  // v87 : plus de niveau. L'XP de la séance remplit la saison du mois (paliers de 200 XP).
+  const se = season(), xpB = Math.max(0, se.xp - gained);
+  const tierB = Math.min(TIERS, Math.floor(xpB / TIER_XP));
+  const before = { into: tierB >= TIERS ? TIER_XP : xpB - tierB * TIER_XP, need: TIER_XP }, after = { into: se.into, need: TIER_XP, tier: se.tier };
+  const levelUp = se.tier > tierB;
   let sets = 0, reps = 0, kg = 0;
   for (const e of w.exercises) for (const s of e.sets) { sets += 1; reps += s.r || 0; if (!isBand(e.name)) kg += (s.w || 0) * (s.r || 0); }
   const prev = sorted().find((o) => o.id !== w.id && o.start < w.start && norm(o.title) === norm(w.title));
@@ -870,8 +874,8 @@ function sheetSummary(w, label, xpBefore, qNew, fNew) {
     h += '<section class="glass card col" style="gap:8px"><span class="h2">' + plural(qNew.length, 'quête réussie', 'quêtes réussies') + '</span>'
       + qNew.map((q) => '<div class="row between" style="gap:10px"><span>' + esc(q.label) + '</span><span class="gold-text" style="font-weight:600;white-space:nowrap">+' + q.xp + ' XP</span></div>').join('') + '</section>';
   }
-  h += '<section class="glass card col" style="gap:10px"><div class="row between"><span class="h2">Niveau ' + after.level + '</span>'
-    + (levelUp ? '<span class="tag gold">Niveau supérieur</span>' : '<span class="small mut">Encore ' + (after.need - after.into) + ' XP</span>') + '</div>'
+  h += '<section class="glass card col tap" role="button" tabindex="0" data-act="season" style="gap:10px"><div class="row between"><span class="h2">Saison · palier ' + after.tier + ' / ' + TIERS + '</span>'
+    + (levelUp ? '<span class="tag gold">Palier passé</span>' : '<span class="small mut">' + (after.tier >= TIERS ? 'Saison finie' : 'Encore ' + (after.need - after.into) + ' XP') + '</span>') + '</div>'
     + '<div class="bar"><div id="xp-bar" style="transition:width 1.2s cubic-bezier(0.2,0.8,0.2,1);width:' + (levelUp ? 0 : Math.round((before.into / before.need) * 100)) + '%"></div></div></section>';
   h += '<button type="button" class="pill glass wide" data-act="cooldown" style="color:var(--violet-soft)">Retour au calme · 3 min d’étirements</button>';
   h += '<div class="row"><button type="button" class="pill glass grow" data-act="share" data-id="' + esc(w.id) + '">' + ICON.share + 'Partager</button>'
@@ -889,7 +893,7 @@ function sheetSummary(w, label, xpBefore, qNew, fNew) {
   requestAnimationFrame(tick);
   setTimeout(() => { if (el.isConnected) el.textContent = gained; const b = $('xp-bar'); if (b) b.style.width = Math.round((after.into / after.need) * 100) + '%'; }, 1000);
   if (recs.length) burst();
-  if (levelUp) setTimeout(() => levelUp_(after.level), 700);
+  if (levelUp) setTimeout(() => levelUp_(after.tier, 'Ta saison du mois avance : ' + (TIERS - after.tier) + ' paliers avant la fin', 'Palier de saison'), 700);
 }
 
 // ---------- Repos, son, écran allumé ----------

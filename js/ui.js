@@ -10,7 +10,7 @@ export const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
 export const toNum = (v) => parseFloat(String(v).replace(',', '.')) || 0;
 
 // Numéro de version affiché dans les réglages. À augmenter avec VERSION dans sw.js et NEWS dans data.js.
-export const VERSION = 87;
+export const VERSION = 88;
 
 // État de l'interface (pas enregistré). hFilter = filtre de l'historique. edit = brouillon en cours ; pick = à quoi sert le choix d'exercice.
 export const ui = { tab: 'home', historyLimit: 40, pickerQuery: '', enter: true, edit: null, pick: null, hQuery: '' };
@@ -174,10 +174,10 @@ export function xpFly(el, text) {
 }
 
 // Grand écran « niveau supérieur » : se ferme au toucher ou tout seul.
-export function levelUp(level, sub) {
+export function levelUp(level, sub, head) {
   const box = document.createElement('div');
   box.className = 'levelup';
-  box.innerHTML = '<div><span class="label" style="color:var(--violet-soft)">Niveau supérieur</span><span class="big gold-text">Niveau ' + level + '</span><span class="small mut">' + esc(sub || 'Continue comme ça') + '</span></div>';
+  box.innerHTML = '<div><span class="label" style="color:var(--violet-soft)">' + esc(head || 'Niveau supérieur') + '</span><span class="big gold-text">' + (head ? 'Palier ' : 'Niveau ') + level + '</span><span class="small mut">' + esc(sub || 'Continue comme ça') + '</span></div>';
   box.addEventListener('click', () => box.remove());
   document.body.appendChild(box);
   burst();

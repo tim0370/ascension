@@ -13,7 +13,7 @@ const isDips = (n) => EXOS[n] && EXOS[n].g === 'dips' && n !== 'Bench Dip';
 export function milestones() {
   const ev = [];
   const ws = state.workouts.slice().sort((a, b) => a.start - b.start);
-  let n = 0, xp = 0, lvl = levelInfo(0).level, push = 0, dips = 0, km = 0, total = 0;
+  let n = 0, xp = 0, lvl = 0, push = 0, dips = 0, km = 0, total = 0;
   const PUSH = [10, 20, 30, 40, 50, 60, 75, 100], DIPS = [5, 10, 15, 20, 25, 30], KM = [3, 5, 10, 15, 21.1];
   const TOTAL = [1000, 5000, 10000, 25000, 50000, 100000];
   for (const w of ws) {
@@ -49,8 +49,8 @@ export function milestones() {
       }
     }
     xp += xpOf(w);
-    const L = levelInfo(xp).level;
-    if (L > lvl && (L % 5 === 0 || L <= 3)) ev.push({ t: w.start, kind: 'level', title: 'Niveau ' + L, text: xp.toLocaleString('fr-FR') + ' XP gagnés en séance' });
+    const L = Math.floor(xp / 5000);
+    if (L > lvl && L > 0) ev.push({ t: w.start, kind: 'level', title: (L * 5000).toLocaleString('fr-FR') + ' XP', text: 'gagnés en séance depuis le début' });
     lvl = L;
   }
   for (const f of FEATS) { const t = (state.feats || {})[f.id]; if (typeof t === 'number') ev.push({ t, kind: 'feat', title: 'Haut fait : ' + f.label, text: f.desc }); }

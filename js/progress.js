@@ -1,7 +1,8 @@
 // Onglet Progression : examens de rang, arbres de progression, équilibre du corps, poids et photos.
 import { capCard } from './cap.js';
 import { RANKS, TREES, CATS, LETTRES, QUALITES, EXOS } from './data.js';
-import { state, save, fr, dateFr, routines, exoHistory, exoName, setText, isHevy, isBand } from './store.js';
+import { state, save, fr, dateFr, routines, exoHistory, exoName, setText, isHevy, isBand, totalXp } from './store.js';
+import { season } from './saison.js';
 import { rankInfo, testStatus, allTrees, treeStatus, balance, bodyLog, addWeight, delWeight, bodyInfo, letterOf } from './stats.js';
 import { figure } from './anim.js';
 import { addPhoto, listPhotos, deletePhoto, setPhotoDate, photoFiles } from './photos.js';
@@ -155,6 +156,8 @@ export function viewProgress() {
   h += hevyCard();
   const sh = (t, c) => '<div class="sechead"><span class="h2 row" style="gap:10px"><i class="secdot ' + c + '"></i>' + t + '</span></div>';
   h += rankCard(info);
+  // v87 : l'XP (le niveau a disparu) : tout ce que tu as gagné, et ce mois-ci dans la saison.
+  if (state.workouts.length) { const se = season(); h += '<section class="glass card row tap tint t-gold" role="button" tabindex="0" data-act="level" style="gap:14px;align-items:center"><div class="col grow" style="gap:2px;min-width:0"><span class="label" style="color:var(--gold)">Ton XP</span><span class="h2 gold-text">' + totalXp().toLocaleString('fr-FR') + ' XP</span><span class="small mut">Ce mois-ci : ' + se.xp.toLocaleString('fr-FR') + ' XP · palier ' + se.tier + ' sur 30 de la saison</span></div>' + ICON.chev + '</section>'; }
   h += analyseCard();
   // Objectifs : le grand objectif de 12 semaines puis les tiens.
   h += goalsCard(state.settings.noProg ? '' : capCard());

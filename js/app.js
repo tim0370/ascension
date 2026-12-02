@@ -117,8 +117,8 @@ function viewHome() {
   if (fx.fresh.length) setTimeout(() => { burst(); toast('Haut fait : ' + fx.fresh[0].label, true); }, 600);
 
   let h = '<div class="topbar"><button type="button" class="emb tap" data-act="profile" aria-label="Mon profil">' + (persoImg('emb') || rankSvg(info.rank.letter, false, null, 'emb')) + '</button>'
-    + '<button type="button" class="who tap" data-act="level"><span class="label violet">' + (title ? esc(title) : 'Rang ' + info.rank.letter + ' · ' + esc(info.rank.name)) + '</span>'
-    + '<span class="h2">Niveau ' + lv.level + '</span><div class="bar thin" style="width:100%"><div style="width:' + Math.round((lv.into / lv.need) * 100) + '%"></div></div></button>'
+    + '<button type="button" class="who tap" data-act="rank"><span class="label violet">' + esc(persoNow() ? persoNow().name : (title || 'Ton rang')) + (info.next ? ' · vers ' + info.next.letter : '') + '</span>'
+    + (info.next ? '<span class="h2">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + '</span><div class="bar thin" style="width:100%"><div style="width:' + Math.round(info.ratio * 100) + '%"></div></div>' : '<span class="h2">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + '</span>') + '</button>'
     + flamePill(st) + '</div>';
   // v72 : avec le programme, le coach (petit bonhomme) remplace la date en haut ; les cartes viennent dessous.
   const masc = progOn();
@@ -233,7 +233,7 @@ function viewDefis() {
 // ---------- Moi : profil, historique, réglages ----------
 function viewMoi() {
   const lv = levelInfo(totalXp()), info = rankInfo(), title = myTitle();
-  let h = '<section class="glass card row tap" role="button" tabindex="0" data-act="profile" style="gap:14px;align-items:center"><span class="moiemb">' + (persoImg('emb') || rankSvg(info.rank.letter, false, null, 'emb')) + '</span><div class="col grow" style="gap:4px;min-width:0"><span class="label violet">' + (title ? esc(title) : 'Rang ' + info.rank.letter + ' · ' + esc(info.rank.name)) + '</span><span class="h2">Niveau ' + lv.level + '</span><div class="bar thin"><div style="width:' + Math.round((lv.into / lv.need) * 100) + '%"></div></div><span class="small mut">' + (lv.need - lv.into) + ' XP pour le niveau ' + (lv.level + 1) + '</span></div>' + ICON.chev + '</section>';
+  let h = '<section class="glass card row tap" role="button" tabindex="0" data-act="profile" style="gap:14px;align-items:center"><span class="moiemb">' + (persoImg('emb') || rankSvg(info.rank.letter, false, null, 'emb')) + '</span><div class="col grow" style="gap:4px;min-width:0"><span class="label violet">' + esc(persoNow() ? persoNow().name : 'Mon profil') + '</span><span class="h2">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + '</span><div class="bar thin"><div style="width:' + Math.round((info.next ? info.ratio : 1) * 100) + '%"></div></div><span class="small mut">' + (info.next ? (info.tests.length - info.passed) + ' défis pour le rang ' + info.next.letter : 'Rang le plus haut') + '</span></div>' + ICON.chev + '</section>';
   h += '<div class="tiles3">' + [['settings', ICON.gear, 'Réglages'], ['guide', ICON.book, 'Guide'], ['export', ICON.save, 'Sauvegarder']].map(([a, ic, l]) => '<button type="button" class="glass tile3" data-act="' + a + '"><span class="ico">' + ic + '</span><span class="small" style="font-weight:600">' + l + '</span></button>').join('') + '</div>';
   return h + viewHistory();
 }
@@ -284,7 +284,7 @@ const GUIDE = [
     ['', 'Notifications', 'Dans les réglages : fin du repos, séance du jour, programme de 30 jours, dimanche si la semaine n’est pas validée, bilan du lundi. Chaque rappel se coupe à part.'],
   ]],
   ['Jouer', [
-    ['level', 'Niveaux et XP', '10 XP par série, 50 par séance, 25 par record, plus les quêtes.'],
+    ['level', 'XP', '10 XP par série, 50 par séance, 25 par record, plus les quêtes. Ton XP du mois remplit la saison ; tout ton XP à vie est dans Progrès.'],
     ['quests', 'Quêtes du jour', 'Trois défis calés sur tes records, et parfois une quête rare.'],
     ['boss', 'Ton ombre', 'Le défi de la semaine : battre ta propre meilleure tentative. Un nouveau défi chaque lundi.'],
     ['season', 'Saison du mois', '30 paliers, médailles de bronze, d’argent et d’or.'],
@@ -338,9 +338,10 @@ function sheetLevel() {
   const info = rankInfo();
   const b = xpBreakdown();
   const line = (label, detail, value) => '<div class="item"><div class="col grow" style="gap:2px"><span style="font-weight:600">' + label + '</span><span class="small mut">' + detail + '</span></div><span class="gold-text" style="font-weight:600;white-space:nowrap">' + value.toLocaleString('fr-FR') + ' XP</span></div>';
-  sheet('<div class="row" style="gap:14px">' + rankSvg(info.rank.letter) + '<div class="col grow"><span class="label" style="color:var(--gold)">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name.toUpperCase()) + '</span><span class="big">Niveau ' + lv.level + '</span><span class="small mut">' + xp.toLocaleString('fr-FR') + ' XP gagnés en tout</span></div></div>'
-    + '<div class="col" style="gap:8px"><div class="bar"><div style="width:' + Math.round((lv.into / lv.need) * 100) + '%"></div></div><span class="small mut">' + lv.into + ' sur ' + lv.need + ' XP pour atteindre le niveau ' + (lv.level + 1) + '. Chaque niveau demande 50 XP de plus que le précédent.</span></div>'
-    + '<button type="button" class="pill glass wide" data-act="rank">Voir mon rang et les épreuves</button>'
+  void lv; void info;
+  const se = season();
+  sheet('<div class="col" style="gap:4px"><span class="label" style="color:var(--gold)">Ton XP</span><span class="big gold-text">' + xp.toLocaleString('fr-FR') + ' XP</span><span class="small mut">gagnés depuis le début. Ce mois-ci : ' + se.xp.toLocaleString('fr-FR') + ' XP, palier ' + se.tier + ' sur 30 de la saison.</span></div>'
+    + '<button type="button" class="pill glass wide" data-act="season">Voir la saison du mois</button>'
     + '<span class="label">D’où vient ton XP</span><div class="list">'
     + line('Séries validées', b.sets.toLocaleString('fr-FR') + ' séries × 10 XP', b.sets * 10)
     + line('Séances terminées', b.sessions + ' séances × 50 XP', b.sessions * 50)
@@ -427,7 +428,7 @@ function sheetProfile() {
   const info = rankInfo();
   const ks = skins(), lv = levelInfo(totalXp());
   const ck = ks.includes(state.settings.skin) ? state.settings.skin : 'or';
-  let h = '<div class="col center" style="gap:8px">' + (persoNow() ? '<button type="button" class="pbig tap" data-act="perso" aria-label="Changer de personnage">' + persoImg() + '</button><span class="label" style="color:' + persoNow().col + '">' + esc(persoNow().name) + '</span>' : rankSvg(info.rank.letter, false, null, 'emblem-sm')) + '<h1 class="h1">Profil</h1><span class="small mut">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + ' · niveau ' + lv.level + '</span><span class="small mut">' + (lv.need - lv.into) + ' XP pour le niveau ' + (lv.level + 1) + '</span></div>'
+  let h = '<div class="col center" style="gap:8px">' + (persoNow() ? '<button type="button" class="pbig tap" data-act="perso" aria-label="Changer de personnage">' + persoImg() + '</button><span class="label" style="color:' + persoNow().col + '">' + esc(persoNow().name) + '</span>' : rankSvg(info.rank.letter, false, null, 'emblem-sm')) + '<h1 class="h1">Profil</h1><span class="small mut">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + '</span><span class="small mut">' + totalXp().toLocaleString('fr-FR') + ' XP gagnés en tout</span></div>'
     + (persoNow() ? '<button type="button" class="pill glass wide" data-act="perso">Changer de personnage</button>' : '<span class="label">Couleur de l’emblème</span><div class="skins">'
     + Object.keys(SKINS).map((k) => { const on = ks.includes(k); return '<button type="button" class="skin' + (k === ck ? ' on' : '') + (on ? '' : ' lock') + '" data-act="' + (on ? 'set-skin' : 'feats') + '" data-k="' + k + '">' + rankSvg(info.rank.letter, false, SKINS[k], 'x') + esc(SKINS[k].name) + '</button>'; }).join('')
     + '</div><span class="small mut">Les couleurs grisées se gagnent avec les hauts faits et la saison (palier 15).</span>')
@@ -584,7 +585,7 @@ function sheetSettings() {
     '<label class="srow"><span class="mico">' + ICON.user + '</span><span class="grow mt">Âge</span><input id="set-age" class="sin" inputmode="numeric" placeholder="—" aria-label="Ton âge" value="' + (state.settings.age || '') + '"><span class="sv">ans</span></label>',
     srow('body', 'scale', 'Poids', kg),
     srow('perso', 'user', 'Ton personnage', persoNow() ? esc(persoNow().name) : 'à choisir'),
-    srow('profile', 'medal', 'Niveau, rang et emblème'),
+    srow('profile', 'medal', 'Rang, XP et emblème'),
   ], 'Ton âge et ton poids ajustent les lettres de tes 5 qualités : 20 pompes ne valent pas la même chose à 55 kg et à 90 kg.');
   h += sgroup('Données', [
     srow('export', 'save', 'Sauvegarder mes données'),
@@ -948,7 +949,7 @@ const MENU = [
     ['act', 'feats', 'medal', 'Hauts faits', 'Des exploits durs, gagnés une seule fois'],
   ]],
   ['Toi', [
-    ['act', 'profile', 'user', 'Profil', 'Niveau, rang, tes chiffres à vie'],
+    ['act', 'profile', 'user', 'Profil', 'Rang, XP, tes chiffres à vie'],
     ['act', 'settings', 'gear', 'Réglages', 'Entraînement, notifications, fond, données'],
     ['act', 'guide', 'book', 'Guide', 'Comment marche chaque partie de l’app'],
     ['act', 'export', 'save', 'Sauvegarder', 'Un fichier avec toutes tes données', 'Sauvegarde'],
