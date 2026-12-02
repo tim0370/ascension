@@ -29,6 +29,8 @@ import './retour.js';
 import { coachCard } from './coach.js';
 import { initFan } from './fan.js';
 import { intro } from './intro.js';
+import { persoNow, persoImg, sheetPerso, playPerso } from './perso.js';
+import './pc.js';
 import { applyBg, bgThumb, FONDS, setBgInfo } from './fond.js';
 import './parcours.js';
 import { seasonCard, celebrateSeason, sheetSeason, seasonImage, season } from './saison.js';
@@ -41,7 +43,7 @@ import { cloudOn, cloudFresh } from './sauvegarde.js';
 import { santeOn } from './sante.js';
 import { init3d } from './fig3d.js';
 import { viewExos } from './exos.js';
-import { homeCoach, homeTab } from './mascotte.js';
+import { homeCoach, homeTab, mascotSvg } from './mascotte.js';
 import { iaWarm, iaSend, iaState, iaWanted } from './ia.js';
 
 const DAY = 864e5;
@@ -114,7 +116,7 @@ function viewHome() {
   const title = myTitle();
   if (fx.fresh.length) setTimeout(() => { burst(); toast('Haut fait : ' + fx.fresh[0].label, true); }, 600);
 
-  let h = '<div class="topbar"><button type="button" class="emb tap" data-act="profile" aria-label="Mon profil">' + rankSvg(info.rank.letter, false, null, 'emb') + '</button>'
+  let h = '<div class="topbar"><button type="button" class="emb tap" data-act="profile" aria-label="Mon profil">' + (persoImg('emb') || rankSvg(info.rank.letter, false, null, 'emb')) + '</button>'
     + '<button type="button" class="who tap" data-act="level"><span class="label violet">' + (title ? esc(title) : 'Rang ' + info.rank.letter + ' · ' + esc(info.rank.name)) + '</span>'
     + '<span class="h2">Niveau ' + lv.level + '</span><div class="bar thin" style="width:100%"><div style="width:' + Math.round((lv.into / lv.need) * 100) + '%"></div></div></button>'
     + flamePill(st) + '</div>';
@@ -138,6 +140,7 @@ function viewHome() {
     // La dernière séance du jour (s'il y en a eu deux, on montre la plus récente).
     const doneToday = state.workouts.filter((w) => w.start >= t0 && !w.boss && !w.quick && w.exercises.some((e) => e.name !== 'Running')).sort((a, b) => b.start - a.start)[0];
     if (!state.settings.modeSet && state.workouts.length < 30) h += modeCard();
+    if (simpleMode()) { h += simpleHome(doneToday, wq); return top + h + simpleTail(); }
     // v84 : une douleur d'un autre jour, c'est le coach qui demande (boutons sous sa phrase) : pas deux fois.
     if (!(masc && activePains().some((p) => p.d < t0))) h += painCard();
     const fc = has && progOn() && show('forme');
@@ -177,6 +180,33 @@ function viewHome() {
   return top + h;
 }
 
+// v87 : mode simple (sans programme, pour sa sœur) : ses routines en premier, sa semaine, sa dernière séance,
+// le coach en petit en bas. Pas de forme, de défi 30 jours, de campagne, de grand objectif.
+export const simpleMode = () => !!state.settings.noProg;
+function simpleHome(doneToday, wq) {
+  let h = routinesCard();
+  const last = doneToday || state.workouts.filter((w) => !w.boss && !w.quick).sort((a, b) => b.start - a.start)[0];
+  if (last) {
+    if (doneToday) h += doneCard(doneToday);
+    else {
+      const sets = last.exercises.reduce((n, e) => n + e.sets.length, 0);
+      const d = new Date(last.start), days = Math.round((midnight() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 864e5);
+      h += '<section class="glass card row tap" role="button" tabindex="0" data-act="detail" data-id="' + esc(last.id) + '" style="gap:14px;align-items:center"><span class="ico">' + ICON.clock + '</span><div class="col grow" style="gap:2px;min-width:0"><span class="label">Ta dernière séance</span><span class="h2">' + esc(titleOf(last)) + '</span><span class="small mut">' + (days <= 1 ? (days === 1 ? 'Hier' : 'Aujourd’hui') : 'Il y a ' + days + ' jours') + ' · ' + plural(sets, 'série', 'séries') + '</span></div>' + ICON.chev + '</section>';
+    }
+  }
+  if (state.workouts.length && show('week')) h += weekBlock(wq);
+  return h;
+}
+function simpleTail() {
+  let h = '';
+  const DAYMS = 864e5;
+  if (!cloudFresh() && state.workouts.length >= 5 && Date.now() - (state.lastExport || state.installed || 0) > 7 * DAYMS && Date.now() > (state.settings.backupSnooze || 0)) {
+    h += '<section class="glass card row tap tint t-blue" role="button" tabindex="0" data-act="export" style="gap:12px"><span class="ico">' + ICON.save + '</span><div class="col grow" style="gap:2px"><span style="font-weight:700">Sauvegarde tes progrès</span><span class="small mut">Un fichier dans Fichiers ou iCloud, et rien ne se perd.</span></div>' + ICON.chev + '</section>';
+  }
+  if (!state.installed) { state.installed = Date.now(); save(); }
+  return h + '<button type="button" class="simplecoach" data-act="coach"><span class="sc-masc">' + mascotSvg() + '</span><span class="col grow" style="gap:1px;text-align:left"><span style="font-weight:600">Une question ?</span><span class="small mut">Ton coach te répond</span></span>' + ICON.chev + '</button>';
+}
+
 // ---------- Défis : tout ce qui se joue, rangé par rythme ----------
 function viewDefis() {
   const has = state.workouts.length > 0;
@@ -190,9 +220,9 @@ function viewDefis() {
       + '<section class="glass card tap tint t-teal" role="button" tabindex="0" data-act="quests" style="padding:4px 16px">' + quests.map(questRow).join('') + '</section>';
   }
   if (has) h += head('Défi de la semaine', 't-red') + bossCard() + duelCard();
-  h += head('Ce mois-ci', 't-gold') + (has ? monthChCard() : '') + p30Card() + (has ? testCard() + seasonCard() : '');
+  h += head('Ce mois-ci', 't-gold') + (has ? monthChCard() : '') + (simpleMode() ? '' : p30Card()) + (has ? testCard() + seasonCard() : '');
   if (has) celebrateSeason();
-  h += head('Campagne', 't-violet', '<button type="button" class="small mut row hdrtap" style="gap:4px" data-act="camp-all">Les 6 chapitres' + ICON.chev + '</button>') + campNow();
+  if (!simpleMode()) h += head('Campagne', 't-violet', '<button type="button" class="small mut row hdrtap" style="gap:4px" data-act="camp-all">Les 6 chapitres' + ICON.chev + '</button>') + campNow();
   h += head('Figures', 't-pink') + dojoView();
   const got = fx.list.filter((f) => f.done).length;
   h += head('Hauts faits', 't-gold') + '<section class="glass card row tap tint t-gold" role="button" tabindex="0" data-act="feats" style="gap:14px"><span class="medal" style="background:linear-gradient(160deg,#F3DFA8,#B8913F);color:#24190A;border:none">' + ICON.medal + '</span><div class="col grow" style="gap:2px"><span class="h2">' + got + ' sur ' + fx.list.length + '</span><span class="small mut">Des exploits durs, gagnés une seule fois. Certains donnent une couleur d’emblème.</span></div>' + ICON.chev + '</section>';
@@ -203,7 +233,7 @@ function viewDefis() {
 // ---------- Moi : profil, historique, réglages ----------
 function viewMoi() {
   const lv = levelInfo(totalXp()), info = rankInfo(), title = myTitle();
-  let h = '<section class="glass card row tap" role="button" tabindex="0" data-act="profile" style="gap:14px;align-items:center"><span class="moiemb">' + rankSvg(info.rank.letter, false, null, 'emb') + '</span><div class="col grow" style="gap:4px;min-width:0"><span class="label violet">' + (title ? esc(title) : 'Rang ' + info.rank.letter + ' · ' + esc(info.rank.name)) + '</span><span class="h2">Niveau ' + lv.level + '</span><div class="bar thin"><div style="width:' + Math.round((lv.into / lv.need) * 100) + '%"></div></div><span class="small mut">' + (lv.need - lv.into) + ' XP pour le niveau ' + (lv.level + 1) + '</span></div>' + ICON.chev + '</section>';
+  let h = '<section class="glass card row tap" role="button" tabindex="0" data-act="profile" style="gap:14px;align-items:center"><span class="moiemb">' + (persoImg('emb') || rankSvg(info.rank.letter, false, null, 'emb')) + '</span><div class="col grow" style="gap:4px;min-width:0"><span class="label violet">' + (title ? esc(title) : 'Rang ' + info.rank.letter + ' · ' + esc(info.rank.name)) + '</span><span class="h2">Niveau ' + lv.level + '</span><div class="bar thin"><div style="width:' + Math.round((lv.into / lv.need) * 100) + '%"></div></div><span class="small mut">' + (lv.need - lv.into) + ' XP pour le niveau ' + (lv.level + 1) + '</span></div>' + ICON.chev + '</section>';
   h += '<div class="tiles3">' + [['settings', ICON.gear, 'Réglages'], ['guide', ICON.book, 'Guide'], ['export', ICON.save, 'Sauvegarder']].map(([a, ic, l]) => '<button type="button" class="glass tile3" data-act="' + a + '"><span class="ico">' + ic + '</span><span class="small" style="font-weight:600">' + l + '</span></button>').join('') + '</div>';
   return h + viewHistory();
 }
@@ -397,10 +427,10 @@ function sheetProfile() {
   const info = rankInfo();
   const ks = skins(), lv = levelInfo(totalXp());
   const ck = ks.includes(state.settings.skin) ? state.settings.skin : 'or';
-  let h = '<div class="col center" style="gap:8px">' + rankSvg(info.rank.letter, false, null, 'emblem-sm') + '<h1 class="h1">Profil</h1><span class="small mut">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + ' · niveau ' + lv.level + '</span><span class="small mut">' + (lv.need - lv.into) + ' XP pour le niveau ' + (lv.level + 1) + '</span></div>'
-    + '<span class="label">Couleur de l’emblème</span><div class="skins">'
+  let h = '<div class="col center" style="gap:8px">' + (persoNow() ? '<button type="button" class="pbig tap" data-act="perso" aria-label="Changer de personnage">' + persoImg() + '</button><span class="label" style="color:' + persoNow().col + '">' + esc(persoNow().name) + '</span>' : rankSvg(info.rank.letter, false, null, 'emblem-sm')) + '<h1 class="h1">Profil</h1><span class="small mut">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + ' · niveau ' + lv.level + '</span><span class="small mut">' + (lv.need - lv.into) + ' XP pour le niveau ' + (lv.level + 1) + '</span></div>'
+    + (persoNow() ? '<button type="button" class="pill glass wide" data-act="perso">Changer de personnage</button>' : '<span class="label">Couleur de l’emblème</span><div class="skins">'
     + Object.keys(SKINS).map((k) => { const on = ks.includes(k); return '<button type="button" class="skin' + (k === ck ? ' on' : '') + (on ? '' : ' lock') + '" data-act="' + (on ? 'set-skin' : 'feats') + '" data-k="' + k + '">' + rankSvg(info.rank.letter, false, SKINS[k], 'x') + esc(SKINS[k].name) + '</button>'; }).join('')
-    + '</div><span class="small mut">Les couleurs grisées se gagnent avec les hauts faits et la saison (palier 15).</span>'
+    + '</div><span class="small mut">Les couleurs grisées se gagnent avec les hauts faits et la saison (palier 15).</span>')
     ;
   h += '<div class="row"><button type="button" class="pill glass grow" data-act="career">Ma carrière</button><button type="button" class="pill glass grow" data-act="bilans">Bilans du mois</button></div><button type="button" class="pill glass wide" data-act="parcours">Mon parcours</button>';
   sheet(h + closeBtn);
@@ -553,6 +583,7 @@ function sheetSettings() {
   h += sgroup('Profil', [
     '<label class="srow"><span class="mico">' + ICON.user + '</span><span class="grow mt">Âge</span><input id="set-age" class="sin" inputmode="numeric" placeholder="—" aria-label="Ton âge" value="' + (state.settings.age || '') + '"><span class="sv">ans</span></label>',
     srow('body', 'scale', 'Poids', kg),
+    srow('perso', 'user', 'Ton personnage', persoNow() ? esc(persoNow().name) : 'à choisir'),
     srow('profile', 'medal', 'Niveau, rang et emblème'),
   ], 'Ton âge et ton poids ajustent les lettres de tes 5 qualités : 20 pompes ne valent pas la même chose à 55 kg et à 90 kg.');
   h += sgroup('Données', [
@@ -611,7 +642,7 @@ function sheetNews(from) {
     if (show.length > 1) h += '<span class="label">Version ' + x.v + '</span>';
     h += '<div class="list">' + x.items.map((t) => '<div class="item">' + check + '<span class="grow">' + esc(t) + '</span></div>').join('') + '</div>';
   }
-  sheet(h + closeBtn, 1, show.length > 2 ? 'full' : '');
+  sheet(h + closeBtn.replace('data-act="close"', 'data-act="news-close"'), 1, show.length > 2 ? 'full' : '');
 }
 
 function pickFile(accept, onText) {
@@ -888,8 +919,9 @@ Object.assign(ACTIONS, {
   wel: (el) => { welSave(); sheetWelcome(+el.dataset.s); },
   'wel-mode': (el) => { const m = el.dataset.m; state.settings.modeSet = true; state.settings.noProg = m === 'libre'; state.settings.level = m === 'debutant' ? 'debutant' : undefined; save(); sheetWelcome(1); },
   'wel-goal': (el) => { state.settings.weekGoal = +el.dataset.n; save(); sheetWelcome(2); },
-  'wel-end': () => { state.settings.onboarded = true; if (!state.settings.modeSet) state.settings.modeSet = true; save(); closeSheet(); render(); },
+  'wel-end': () => { state.settings.onboarded = true; if (!state.settings.modeSet) state.settings.modeSet = true; save(); closeSheet(); render(); if (!state.settings.persoAsked) sheetPerso(true); },
   welcome: () => sheetWelcome(0),
+  'news-close': () => { closeSheet(); if (!state.active && !state.settings.persoAsked && (state.workouts.length || state.settings.onboarded)) setTimeout(() => sheetPerso(true), 300); },
 });
 
 // ---------- Menu (dans l'éventail du bouton rond : fan.js) ----------
@@ -955,7 +987,7 @@ function searchAll(q) {
 }
 function sheetMenu() {
   sheet('<span class="h1">Menu</span><label class="field gsearch"><input id="gsearch" type="search" placeholder="Rechercher un écran, un exercice…" aria-label="Rechercher dans l’app" autocomplete="off"></label><div id="gs-res" class="col" style="gap:14px;display:none"></div><div id="gs-menu" class="col" style="gap:16px">' + MENU.map(([g, rows]) => '<div class="mgroup"><span class="label">' + g + '</span><div class="mgrid">'
-    + rows.map(([k, v, ic, t, , sh]) => '<button type="button" class="mtile' + (k === 'tab' && ui.tab === v ? ' on' : '') + '" ' + (k === 'tab' ? 'data-tab' : 'data-act') + '="' + v + '" aria-label="' + t + '"><span class="mico">' + (ICON[ic] || '') + '</span><span class="mtl">' + (sh || t) + '</span></button>').join('')
+    + rows.map((r) => (simpleMode() && r[1] === 'p30' ? ['act', 'coach', 'bolt', 'Coach', 'Pose une question à ton coach'] : r)).map(([k, v, ic, t, , sh]) => '<button type="button" class="mtile' + (k === 'tab' && ui.tab === v ? ' on' : '') + '" ' + (k === 'tab' ? 'data-tab' : 'data-act') + '="' + v + '" aria-label="' + t + '"><span class="mico">' + (ICON[ic] || '') + '</span><span class="mtl">' + (sh || t) + '</span></button>').join('')
     + '</div></div>').join('') + '</div>', 1, 'menu');
 }
 Object.assign(ACTIONS, { menu: () => sheetMenu(), exos: () => { ui.tab = 'exos'; ui.enter = true; closeSheet(); render(); window.scrollTo(0, 0); } });
@@ -1092,6 +1124,8 @@ export function render() {
   }
   // Tout premier lancement : la présentation en 3 étapes.
   if (ui.tab === 'home' && !state.workouts.length && !state.settings.onboarded && !$('sheet').firstElementChild) sheetWelcome(0);
+  // v87 : choix du personnage, une fois (aussi pour ceux qui avaient déjà l'app).
+  else if (ui.tab === 'home' && !state.active && !state.settings.persoAsked && (state.workouts.length || state.settings.onboarded) && !$('sheet').firstElementChild) sheetPerso(true);
 }
 
 // Bouton « maintiens pour confirmer » (v65, vidéo « Pool button ») : la bille traverse le bouton en 0,9 s ;
@@ -1194,7 +1228,7 @@ try {
 if (state.active) { ui.tab = 'workout'; keepAwake(); }
 // Animation de démarrage (intro.js) : seulement à un vrai démarrage, jamais en pleine séance ni juste après une mise à jour.
 try {
-  if (!state.active && !/[?&]maj=/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) intro(rankInfo().rank.letter);
+  if (!state.active && !/[?&]maj=/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) { if (persoNow()) playPerso(persoNow(), false); else intro(rankInfo().rank.letter); }
 } catch (e) { console.error('intro', e); }
 initSound();
 render();

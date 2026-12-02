@@ -224,9 +224,13 @@ export function stepEntry(k, n) {
   const one = time ? { t: st.lo, w: st.w || 0 } : { r: st.lo, w: st.w || 0 };
   return { name: st.n, step: k, lo: st.lo, hi: st.hi, max: !!S.max, how: st.how || '', rest: S.rest || 0, bloc: S.bloc, ready: stepReady(k), stall: stepStall(k), next: null, cap: null, fresh: false, main: false, sets: Array.from({ length: n }, () => Object.assign({}, one)) };
 }
+// v87 : un exercice retiré « pour de bon » (menu ⋯ en séance) ne revient plus ; les pompes au max sont
+// mises de côté tant que le défi pompes de 30 jours tourne (elles reviennent toutes seules après).
+export const p30Pompes = () => !!(state.p30 && state.p30.id === 'pompes' && !(state.p30.maxes || {})[30]);
+export function offStep(k) { return !!((state.settings.offSteps || {})[k]) || (k === 'pushmax' && p30Pompes()); }
 function planAB(type, mode) {
   const T = AB[type];
-  const list = T.slots.map(([k, n], i) => {
+  const list = T.slots.filter(([k]) => !offStep(k)).map(([k, n], i) => {
     const S = STEPS[k];
     if (!S.max) {
       if (mode === 'gros' && i < 3) n = Math.min(4, n + 1);
@@ -548,8 +552,21 @@ function stepsBlock(t) {
       + (nx ? '<span class="small" style="color:var(--soft)">Ensuite : ' + esc(nx.n === st.n && (nx.w || 0) === (st.w || 0) && nx.how ? nx.how : exoName(nx.n) + (nx.w ? ' avec ' + nx.w + ' kg' : '') + (nx.how ? ' · ' + nx.how.replace(/\.$/, '') : '')) + '</span>' : '<span class="small" style="color:var(--soft)">Dernière étape : continue d’ajouter des répétitions.</span>') + '</div>'
       + '<div class="row" style="gap:6px">' + (i > 0 ? '<button type="button" class="pill sm glass" data-act="step-down" data-k="' + k + '" data-type="' + t + '">Revenir</button>' : '')
       + (nx ? '<button type="button" class="pill sm ' + (rd ? 'gold-btn' : 'glass') + '" data-act="step-up" data-k="' + k + '" data-type="' + t + '">' + (rd ? 'Passer à l’étape suivante' : 'Monter') + '</button>' : '') + '</div></div>';
-  }).join('') + '</div><span class="small mut">L’app te propose de monter quand toutes tes séries touchent le haut de la fourchette. Rien ne change sans ton accord.</span></div>';
+  }).join('') + '</div><span class="small mut">L’app te propose de monter quand toutes tes séries touchent le haut de la fourchette. Rien ne change sans ton accord.</span>'
+    + offBlock() + '</div>';
 }
+function offBlock() {
+  const ks = Object.keys(STEPS).filter((k) => offStep(k));
+  if (!ks.length) return '';
+  return '<span class="label" style="margin-top:6px">Mis de côté</span><div class="list">' + ks.map((k) => {
+    const auto = !(state.settings.offSteps || {})[k];
+    return '<div class="item" style="gap:8px"><div class="col grow" style="gap:2px;min-width:0"><span style="font-weight:600">' + esc(STEPS[k].label) + '</span><span class="small mut">' + (auto ? 'Pendant ton défi pompes de 30 jours. Elles reviennent à la fin.' : 'Tu l’as retiré du programme.') + '</span></div>'
+      + (auto ? '' : '<button type="button" class="pill sm glass" data-act="step-on" data-k="' + k + '">Remettre</button>') + '</div>';
+  }).join('') + '</div>';
+}
+Object.assign(ACTIONS, {
+  'step-on': (el) => { const o = state.settings.offSteps || {}; delete o[el.dataset.k]; state.settings.offSteps = o; save(); toast(STEPS[el.dataset.k].label + ' : de retour dans le programme'); sheetProg(); },
+});
 
 // Fenêtre du programme : la séance du jour en détail, le cycle, et le choix d'une autre séance.
 export function sheetProg(type) {

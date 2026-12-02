@@ -905,6 +905,14 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 87, items: [
+    'Choisis ton personnage parmi 9 légendes (Musashi, Kintarō, Benkei, Daruma…). Son emblème devient celui de ton profil, et l’app s’ouvre sur lui au milieu des flammes. Tu peux changer dans les Réglages, partie Profil.',
+    'Les pompes au max de Full Body A et B sont mises de côté pendant ton défi pompes de 30 jours. Elles reviennent toutes seules à la fin.',
+    'En séance, le menu ⋯ d’un exercice du programme a « Ne plus le mettre dans Full Body A et B ». Pour le remettre : fenêtre du programme, « Mis de côté ».',
+    'Sans programme, l’app est plus simple : tes routines en premier avec « Commencer », ta dernière séance, ta semaine, et le coach en bas. Le défi de 30 jours, la campagne et le grand objectif sont cachés.',
+    'Tes routines ont maintenant une copie de secours : si elles disparaissent, l’app les remet toute seule.',
+    'Ton ordinateur peut maintenant lire ta sauvegarde automatique et t’envoyer des changements (une routine, une séance corrigée, un réglage). Ils arrivent à l’ouverture de l’app, jamais pendant une séance, avec la liste de ce qui a changé.',
+  ] },
   { v: 86, items: [
     'Nouvelle animation au démarrage : des tiges de lumière poussent, ton emblème se dessine en or avec la lettre de ton rang. Un toucher la passe. Elle ne se montre pas si tu reviens au milieu d’une séance.',
   ] },

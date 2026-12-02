@@ -55,7 +55,7 @@ export function routinesCard() {
   const list = routines();
   let h = '<section class="cta hud" style="display:flex;flex-direction:column;gap:12px"><div class="col" style="gap:4px"><span class="label violet">Tes séances</span><span class="h1">' + (list.length ? 'Choisis ta séance' : 'Crée ta première séance') + '</span>'
     + '<span class="small" style="color:var(--soft)">' + (list.length ? 'Touche une routine pour la voir, la modifier ou la commencer.' : 'Une routine = ta liste d’exercices. Tu la refais quand tu veux.') + '</span></div>';
-  if (list.length) h += '<div class="list">' + list.map((r) => '<button type="button" class="item" data-act="routine" data-id="' + esc(r.id) + '"><div class="col grow" style="gap:2px"><span style="font-weight:600">' + esc(r.label) + '</span><span class="small mut">' + plural(r.exercises.length, 'exercice', 'exercices') + ' · ' + usualTime(r) + '</span></div>' + ICON.chev + '</button>').join('') + '</div>';
+  if (list.length) h += '<div class="list">' + list.map((r) => '<div class="item rtrow"><button type="button" class="col grow rtopen" data-act="routine" data-id="' + esc(r.id) + '" style="gap:2px"><span style="font-weight:600">' + esc(r.label) + '</span><span class="small mut">' + plural(r.exercises.length, 'exercice', 'exercices') + ' · ' + usualTime(r) + '</span></button><button type="button" class="pill sm gold-btn" data-act="start" data-id="' + esc(r.id) + '">Commencer</button></div>').join('') + '</div>';
   h += '<div class="row"><button type="button" class="pill glass grow" data-act="new-routine">' + ICON.plus + 'Nouvelle routine</button><button type="button" class="pill gold-btn grow" data-act="start" data-id="">Séance libre</button></div></section>';
   return h;
 }
@@ -375,7 +375,8 @@ function sheetExMenu(i) {
     + item('ex-replace', 'Remplacer par un autre exercice')
     + item('ex-measure', time ? 'Compter en répétitions' : 'Compter en secondes')
     + item('ex-lest', lest ? 'Enlever le lest' : 'Ajouter un lest')
-    + item('del-exo', 'Retirer de la séance') + '</div>'
+    + item('del-exo', 'Retirer de la séance')
+    + (ex.step && STEPS[ex.step] ? item('ex-off', 'Ne plus le mettre dans Full Body A et B') : '') + '</div>'
     + '<label class="col" style="gap:8px"><span class="label">Note pour cet exercice</span><input class="textin" id="ex-note" data-i="' + i + '" placeholder="Par exemple : prise large, banc au cran 3" value="' + esc(ex.note || '') + '"></label>'
     + '<div class="col" style="gap:8px"><span class="label">Repos après chaque série</span><div class="row" style="flex-wrap:wrap;gap:8px">'
     + [45, 60, 90, 120, 150, 180, 240].map((s) => '<button type="button" class="pill sm ' + (s === rest ? 'gold-btn' : 'glass') + '" data-act="ex-rest" data-i="' + i + '" data-s="' + s + '">' + clock(s) + '</button>').join('') + '</div></div>' + closeBtn);
@@ -1131,6 +1132,13 @@ Object.assign(ACTIONS, {
     a.exercises[i] = nw; a.setIdx = firstTodo(nw);
     save(); closeSheet(); render();
     toast(STEPS[ex.step].label + ' : ' + stepDesc(ex.step, curStep(ex.step)));
+  },
+  'ex-off': (el) => {
+    const a = state.active, i = +el.dataset.i, ex = a.exercises[i];
+    if (!ex || !ex.step || !confirm('Ne plus mettre « ' + exoName(ex.name) + ' » dans tes séances ? Tu pourras le remettre dans la fenêtre du programme.')) return;
+    state.settings.offSteps = Object.assign({}, state.settings.offSteps, { [ex.step]: true });
+    if (!ex.sets.some((x) => x.done)) { a.exercises.splice(i, 1); if (a.idx > i) a.idx -= 1; a.idx = Math.max(0, Math.min(a.idx, a.exercises.length - 1)); if (!a.exercises.length) a.view = 'list'; else a.setIdx = firstTodo(a.exercises[a.idx]); }
+    save(); closeSheet(); render(); toast('Retiré du programme. « Remettre » dans la fenêtre du programme.');
   },
   'del-exo': (el) => {
     const a = state.active, i = +el.dataset.i;

@@ -127,7 +127,11 @@ function load() {
 
 export function save() {
   if (frozen) return;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    // v87 : copie à part des routines (sa sœur les perdait) ; reprise au chargement si elles manquent.
+    if (Array.isArray(state.routines) && state.routines.length) localStorage.setItem(KEY + '.routines', JSON.stringify({ at: Date.now(), list: state.routines }));
+  } catch (e) {
     // Stockage plein ou bloqué : on le dit clairement (au plus une fois par minute), sinon des séances seraient perdues sans le savoir.
     if (Date.now() - (save.warned || 0) > 60000) {
       save.warned = Date.now();
@@ -559,3 +563,8 @@ try {
   }
 } catch (e) { console.error('nettoyage', e); }
 try { migrate(); } catch (e) { console.error('migrate', e); }
+// v87 : routines disparues (liste absente ou vide) alors qu'une copie existe : on les remet.
+try {
+  const c = JSON.parse(localStorage.getItem(KEY + '.routines') || 'null');
+  if (c && Array.isArray(c.list) && c.list.length && !(Array.isArray(state.routines) && state.routines.length)) { state.routines = c.list; state.routinesBack = Date.now(); save(); }
+} catch (e) { console.error('routines', e); }

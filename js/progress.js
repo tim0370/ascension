@@ -157,7 +157,7 @@ export function viewProgress() {
   h += rankCard(info);
   h += analyseCard();
   // Objectifs : le grand objectif de 12 semaines puis les tiens.
-  h += goalsCard(capCard());
+  h += goalsCard(state.settings.noProg ? '' : capCard());
   h += sh('Ton corps', 't-blue') + bodyCard();
   const car = careerTotals();
   h += sh('Ton histoire', 't-orange') + '<div class="tiles">'
