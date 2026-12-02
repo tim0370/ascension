@@ -905,6 +905,9 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 86, items: [
+    'Nouvelle animation au démarrage : des tiges de lumière poussent, ton emblème se dessine en or avec la lettre de ton rang. Un toucher la passe. Elle ne se montre pas si tu reviens au milieu d’une séance.',
+  ] },
   { v: 85, items: [
     'Petite IA du coach : quand elle apprend de nouvelles phrases, ton téléphone reprend bien la nouvelle version (avant, il pouvait garder l’ancienne sans le savoir).',
   ] },

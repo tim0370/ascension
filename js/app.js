@@ -28,6 +28,7 @@ import './chrono.js';
 import './retour.js';
 import { coachCard } from './coach.js';
 import { initFan } from './fan.js';
+import { intro } from './intro.js';
 import { applyBg, bgThumb, FONDS, setBgInfo } from './fond.js';
 import './parcours.js';
 import { seasonCard, celebrateSeason, sheetSeason, seasonImage, season } from './saison.js';
@@ -1191,6 +1192,10 @@ try {
   }
 } catch (e) { console.error('v79', e); }
 if (state.active) { ui.tab = 'workout'; keepAwake(); }
+// Animation de démarrage (intro.js) : seulement à un vrai démarrage, jamais en pleine séance ni juste après une mise à jour.
+try {
+  if (!state.active && !/[?&]maj=/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) intro(rankInfo().rank.letter);
+} catch (e) { console.error('intro', e); }
 initSound();
 render();
 renderRest();
