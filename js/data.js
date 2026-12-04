@@ -905,6 +905,9 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 93, items: [
+    'Démarrage : toucher l’écran pendant l’animation ne touche plus les boutons cachés dessous, et plus rien ne clignote juste avant.',
+  ] },
   { v: 92, items: [
     'Nouveau démarrage : le soleil se lève, une lame passe, et il s’ouvre en deux. Un toucher le passe, comme avant.',
     'Drengr a sa nouvelle icône, avec le même soleil. Sur ton écran d’accueil, l’ancienne reste pour l’instant : ne la supprime pas, elle contient tes données. Les étapes pour en changer sans rien perdre viennent à part.',

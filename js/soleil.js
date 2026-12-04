@@ -8,6 +8,7 @@ const IMG = 'img/demarrage/';
 const LAME = 1250, COUP = 1620, FIN = 3700;
 // Scène : x de -512 à 512, y de -900 à 1100 (unités de l'icône)
 const R = 265, SY = 35, CY = 23, ROT = -24, GLI = 62, ECART = 10;
+const TOUCHERS = ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'click', 'contextmenu'];
 const VITE = 'cubic-bezier(.12,.9,.2,1)';
 
 const CSS = '#intro{position:fixed;inset:0;z-index:9999;background:#0E0E12;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none;-webkit-user-select:none;user-select:none;overflow:hidden}'
@@ -18,7 +19,7 @@ const CSS = '#intro{position:fixed;inset:0;z-index:9999;background:#0E0E12;curso
   + '#intro .ititre{position:absolute;left:0;right:0;text-align:center;font:700 52px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:12px;text-indent:12px;color:#FFF8E6;text-transform:uppercase}'
   + '#intro .irang{position:absolute;left:0;right:0;text-align:center;font:600 16px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:4px;text-indent:4px;text-transform:uppercase;color:#FFC86A}'
   + '#intro .iskip{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;color:rgba(255,255,255,.35)}'
-  + '#intro.out{transition:opacity .45s ease;opacity:0;pointer-events:none}#intro.fast{transition-duration:.2s}';
+  + '#intro.out{transition:opacity .45s ease;opacity:0}#intro.fast{transition-duration:.2s}';
 
 const f = (n) => n.toFixed(1);
 // Le trait : large au milieu, en pointe aux deux bouts (repère de la coupe, centré en 0,0)
@@ -56,10 +57,12 @@ export function intro(opts = {}) {
     timers.forEach(clearTimeout);
     if (fast) box.classList.add('fast');
     box.classList.add('out');
-    setTimeout(() => { cancelAnimationFrame(raf); box.remove(); }, fast ? 240 : 500);
+    setTimeout(() => { cancelAnimationFrame(raf); box.remove(); setTimeout(() => TOUCHERS.forEach((t) => window.removeEventListener(t, bouclier, true)), fast ? 250 : 100); }, fast ? 240 : 500);
   };
-  box.addEventListener('pointerdown', (e) => { e.preventDefault(); finish(true); });
-  box.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); });
+  // Rien ne passe au travers : tant que l'animation est là (et un court instant après), l'app dessous ne reçoit aucun toucher.
+  // On ferme quand le doigt se lève, pas quand il se pose : sinon la fin du toucher arrivait sur le bouton du dessous.
+  const bouclier = (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); if (e.type === 'pointerup' || e.type === 'click') finish(true); };
+  TOUCHERS.forEach((t) => window.addEventListener(t, bouclier, { capture: true, passive: false }));
 
   // Les images d'abord (gardées dans le téléphone). Si elles n'arrivent pas, l'app s'ouvre sans animation.
   const couche = (n) => { const i = new Image(); i.src = IMG + n; i.alt = ''; return i; };
@@ -87,6 +90,7 @@ export function intro(opts = {}) {
 
     // 1. Le soleil se lève, la lumière arrive, les nuages avancent doucement.
     const nuit = q('.nuit');
+    an(monde, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); // part exactement du fond de l'app, sans saut
     an(nuit, [{ backgroundColor: '#000000' }, { backgroundColor: '#5A24D8', offset: .4 }, { backgroundColor: '#FFFFFF' }], { duration: 1000 }); // multiplié : le blanc ne change rien
     an(q('.sol'), [{ transform: 'translateY(150px)' }, { transform: 'none' }], { duration: 1150, easing: 'cubic-bezier(.2,.7,.25,1)' });
     an(nuages, [{ transform: 'translateX(-26px)' }, { transform: 'none' }], { duration: FIN, easing: 'cubic-bezier(.3,.5,.4,1)' });
