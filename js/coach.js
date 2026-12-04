@@ -181,7 +181,7 @@ export function insights() {
   // Équilibre
   const b = balance();
   const up = b.push + b.pull, low = b.legs;
-  if (b.push > 30 && b.pull * 3 < b.push) out.push({ tone: 'warn', title: 'Dos en retard', text: 'Sur 4 semaines : ' + b.push + ' séries de poussée pour ' + b.pull + ' de tirage. Le rowing protège tes épaules : garde bien les deux rowings de tes séances A et B.' });
+  if (b.push > 30 && b.pull * 3 < b.push) out.push({ tone: 'warn', title: 'Dos en retard', text: 'Sur 4 semaines : ' + b.push + ' séries de poussée pour ' + b.pull + ' de tirage. Le rowing protège tes épaules : ne saute pas le rowing de tes séances.' });
   if (up > 30 && low * 3 < up) out.push({ tone: 'warn', title: 'Jambes en retard', text: 'Sur 4 semaines : ' + up + ' séries pour le haut du corps, ' + low + ' pour les jambes. Ne saute pas le pistol ni les fentes.' });
 
   // Course
@@ -267,7 +267,7 @@ function answer(id, arg) {
   const ws = real(), now = Date.now(), t0 = day0(now);
   const st = streak();
   const type = testDue() ? 'test' : nextType();
-  const rot = type === 'test' || type === 'faible' ? (isBeginner() ? 'd-haut' : 'A') : type;
+  const rot = type === 'test' || type === 'faible' ? (isBeginner() ? 'd-haut' : 'fb1') : type;
   const name = label(type);
   const f = forme(plan(type, ''));
   const doneToday = ws.some((w) => w.start >= t0);
@@ -387,7 +387,7 @@ function answer(id, arg) {
     const P = weekPlan();
     const nextD = P.days.filter((d) => !d.past && !d.done.length && (d.kind === 'seance' || d.kind === 'course'));
     const t = [P.doneN + ' sur ' + plural(P.goal, 'séance', 'séances') + ' cette semaine' + (P.doneN >= P.goal ? ' : objectif atteint.' : '.')];
-    if (nextD.length) t.push('Ton plan : ' + nextD.map((d) => d.name.toLowerCase() + ', ' + d.label.charAt(0).toLowerCase() + d.label.slice(1) + (d.run && d.kind === 'seance' ? ' et la course' : '')).join(' ; ') + '.');
+    if (nextD.length) t.push('Ton plan : ' + nextD.map((d) => d.name.toLowerCase() + ', ' + (d.label === 'Full Body' ? d.label : d.label.charAt(0).toLowerCase() + d.label.slice(1)) + (d.run && d.kind === 'seance' ? ' et la course' : '')).join(' ; ') + '.');
     const c = charge();
     if (c.ratio !== null) t.push('Ta charge sur 7 jours : ' + c.acute + ' points, pour ' + c.chronic + ' en moyenne.');
     t.push(st.n ? 'Ta flamme : ' + plural(st.n, 'semaine', 'semaines') + (st.shields ? ', ' + plural(st.shields, 'bouclier', 'boucliers') + ' en réserve.' : '.') : 'Ta flamme est éteinte : finis ton objectif cette semaine pour l’allumer.');
@@ -447,10 +447,10 @@ function answer(id, arg) {
     if (mn < 20) return { text: ['En ' + mn + ' minutes, le plus efficace : un Tabata en pompes (4 min), 1 minute de pause, un Tabata en squats sautés, 1 minute de pause, un Tabata en dips sur le banc.', 'Ou les pompes du jour : 30 pompes au moins, en autant de séries qu’il faut, et ta journée compte.'], btns: [btn('chrono2', 'Tabata', '', true), btn('quick', 'Pompes du jour')] };
     const mode = mn < 35 ? 'court' : mn < 60 ? '' : 'gros';
     const L = plan(r2, mode);
-    return { text: ['Avec ' + mn + ' minutes : « ' + label(r2) + ' » en version ' + (mode === 'court' ? 'courte' : mode === 'gros' ? 'grosse séance' : 'normale') + ', environ ' + minutes(L, false) + ' minutes, ' + plural(L.length, 'exercice', 'exercices') + '.', mode === 'court' ? 'Deux séries par exercice, les plus importants en premier : tu gardes l’essentiel.' : mode === 'gros' ? 'Une série de plus sur les deux premiers exercices et deux exercices en bonus.' : 'La séance complète, échauffement compris.'], btns: [startBtn(r2, mode || 'normal', 'Commencer', true)] };
+    return { text: ['Avec ' + mn + ' minutes : « ' + label(r2) + ' » en version ' + (mode === 'court' ? 'courte' : mode === 'gros' ? 'grosse séance' : 'normale') + ', environ ' + minutes(L, false) + ' minutes, ' + plural(L.length, 'exercice', 'exercices') + '.', mode === 'court' ? 'Deux séries par exercice, les plus importants en premier : tu gardes l’essentiel.' : mode === 'gros' ? (isBeginner() ? 'Une série de plus sur les deux premiers exercices et deux exercices en bonus.' : 'Une série de plus sur les deux premiers exercices, et plus d’exercices derrière.') : 'La séance complète, échauffement compris.'], btns: [startBtn(r2, mode || 'normal', 'Commencer', true)] };
   }
   if (id === 'rest') {
-    return { text: ['Le muscle se construit pendant le repos, pas pendant la séance. Un muscle travaillé dur a besoin de 48 heures.', (isBeginner() ? 'C’est pour ça que ton programme alterne le haut, le bas et le corps entier : tu peux t’entraîner deux jours de suite sans retravailler les mêmes muscles.' : 'Tes séances A et B font travailler tout le corps : laisse au moins un jour entre deux séances, sauf la course du dimanche qui ne gêne pas.'), 'Deux fois par jour : inutile à ton niveau. Mieux vaut une vraie séance et bien manger.', 'Un jour de repos actif : marche, vélo, étirements, ou le retour au calme guidé.'], btns: [btn('cooldown', 'Étirements', '', true), btn('coach-tab', 'Ma récupération', ' data-tab="progress"')] };
+    return { text: ['Le muscle se construit pendant le repos, pas pendant la séance. Un muscle travaillé dur a besoin de 48 heures.', (isBeginner() ? 'C’est pour ça que ton programme alterne le haut, le bas et le corps entier : tu peux t’entraîner deux jours de suite sans retravailler les mêmes muscles.' : 'Tes séances font travailler tout le corps : laisse au moins un jour entre deux séances, sauf la course du dimanche qui ne gêne pas.'), 'Deux fois par jour : inutile à ton niveau. Mieux vaut une vraie séance et bien manger.', 'Un jour de repos actif : marche, vélo, étirements, ou le retour au calme guidé.'], btns: [btn('cooldown', 'Étirements', '', true), btn('coach-tab', 'Ma récupération', ' data-tab="progress"')] };
   }
   if (id === 'doms') {
     const z = bodyStats();
@@ -479,15 +479,15 @@ function answer(id, arg) {
   }
   if (id === 'warmup') return { text: ['L’échauffement se lance tout seul au début de chaque séance : 4 à 5 minutes, articulations puis montée en rythme.', 'Il réduit le risque de blessure et te rend plus fort dès la première série. Ne le saute que si tu es pressé, et fais alors une série légère de chaque exercice.'], btns: [btn('prog', 'Ma séance', '', true)] };
   if (id === 'stretch') return { text: ['Après la séance : le retour au calme guidé, 6 étirements de 30 secondes. Il ne fait pas grossir les muscles, mais il garde ta souplesse et détend.', 'Pour gagner en souplesse pour de vrai : 10 minutes, 3 fois par semaine, en tenant chaque étirement 30 à 60 secondes.'], btns: [btn('cooldown', 'Retour au calme', '', true)] };
-  if (id === 'pullup') return { text: ['Sans barre de traction, ton dos travaille avec :', '1. Le rowing haltère (séances A et B) : lourd, dos plat, coude qui frotte les côtes.', '2. Le rowing élastique, juste après.', '3. Le rowing inversé sous les barres de dips, pieds au sol puis sur le banc : c’est la meilleure préparation aux tractions.', 'Le jour où tu as une barre, je l’ajouterai : 8 rowings inversés pieds surélevés propres, c’est en général assez pour ta première traction.'], btns: [btn('exo', 'Rowing inversé', ' data-name="Inverted Row"', true)] };
+  if (id === 'pullup') return { text: ['Sans barre de traction, ton dos travaille avec :', '1. Le rowing haltère (dans ta base chaque semaine) : lourd, dos plat, coude qui frotte les côtes.', '2. Le rowing élastique, juste après.', '3. Le rowing inversé sous les barres de dips, pieds au sol puis sur le banc : c’est la meilleure préparation aux tractions.', 'Le jour où tu as une barre, je l’ajouterai : 8 rowings inversés pieds surélevés propres, c’est en général assez pour ta première traction.'], btns: [btn('exo', 'Rowing inversé', ' data-name="Inverted Row"', true)] };
   if (id === 'stress') {
     const t = ['Le stress fatigue autant qu’une séance : ton corps récupère moins bien. Les périodes de bac blanc ou de contrôles comptent.', 'Ce qui marche : garder les séances (le sport fait baisser le stress), mais en version allégée ou courte, et dormir plus plutôt que réviser tard.', 'Après une séance, 5 minutes de respiration lente (4 secondes pour inspirer, 6 pour expirer) calment pour de vrai.'];
     return { text: t, btns: [startBtn(type === 'test' ? rot : type, 'court', 'Séance courte', true), btn('cooldown', 'Retour au calme')] };
   }
-  if (id === 'method') return { text: ['Les repères de ton programme :'].concat(isBeginner() ? ['Muscle : 8 à 15 répétitions, 1 min 30 de repos, arrête-toi 1 ou 2 répétitions avant l’échec.', 'Endurance : 15 répétitions et plus, repos court.', 'La règle qui fait progresser : chaque séance, une répétition de plus que la dernière fois. Quand tu atteins le cap, l’app passe à la version plus dure.'] : ['Chaque exercice a une fourchette, par exemple 8 à 12 répétitions. Tu pars du bas et tu ajoutes une répétition quand tu peux, sur chaque série.', 'Quand toutes tes séries touchent le haut de la fourchette, l’étape suivante est prête : plus de lest, ou une version plus dure. Je te le propose, c’est toi qui valides.', 'Le repos est réglé pour chaque exercice : 2 min 30 sur les dips lestés et les pistols, 1 à 2 minutes ailleurs.', 'Arrête chaque série 1 ou 2 répétitions avant de ne plus pouvoir, sauf la dernière série de pompes au max.']), btns: [btn('prog', 'Ma séance', '', true)] };
+  if (id === 'method') return { text: ['Les repères de ton programme :'].concat(isBeginner() ? ['Muscle : 8 à 15 répétitions, 1 min 30 de repos, arrête-toi 1 ou 2 répétitions avant l’échec.', 'Endurance : 15 répétitions et plus, repos court.', 'La règle qui fait progresser : chaque séance, une répétition de plus que la dernière fois. Quand tu atteins le cap, l’app passe à la version plus dure.'] : ['Chaque exercice a une fourchette, par exemple 8 à 12 répétitions. Tu pars du bas et tu ajoutes une répétition quand tu peux, sur chaque série.', 'Quand toutes tes séries touchent le haut de la fourchette, l’étape suivante est prête : plus de lest, ou une version plus dure. Je te le propose, c’est toi qui valides.', 'Le repos est réglé pour chaque exercice : 2 minutes sur les dips lestés et les pistols, 1 min 30 ou moins ailleurs. Si tes répétitions chutent, remonte-le dans le menu ⋯ de l’exercice.', 'Les deux premiers exercices s’enchaînent : l’un pousse, l’autre tire, et tu gagnes du temps.', 'Arrête chaque série 1 ou 2 répétitions avant de ne plus pouvoir.']), btns: [btn('prog', 'Ma séance', '', true)] };
   if (id === 'skill') {
     const ri = rankInfo().q.find((x) => x.id === 'maitrise');
-    return { text: [(isBeginner() ? 'Les figures (équilibre sur les mains, L-sit, corbeau) se travaillent en début de séance, quand tu es frais : c’est le bloc « Habileté » de chaque séance.' : 'Les figures (équilibre sur les mains, L-sit, corbeau) ne sont pas dans tes séances A et B. Pour en apprendre une : la partie Figures de l’onglet Défis, ou le programme de 30 jours « Équilibre », 10 minutes avant ta séance, quand tu es frais.'), 'Elles progressent avec la fréquence, pas avec la fatigue : plusieurs fois par semaine, en courtes séries propres.', 'Ta maîtrise du corps est à ' + (ri ? ri.letter : 'E') + '. Un handstand de 30 secondes contre le mur, c’est la lettre B.'], btns: [btn('exo', 'Équilibre sur les mains', ' data-name="Handstand Hold"', true)] };
+    return { text: [(isBeginner() ? 'Les figures (équilibre sur les mains, L-sit, corbeau) se travaillent en début de séance, quand tu es frais : c’est le bloc « Habileté » de chaque séance.' : 'Les figures (équilibre sur les mains, L-sit, corbeau) ne sont pas dans tes séances. Pour en apprendre une : la partie Figures de l’onglet Défis, ou le programme de 30 jours « Équilibre », 10 minutes avant ta séance, quand tu es frais.'), 'Elles progressent avec la fréquence, pas avec la fatigue : plusieurs fois par semaine, en courtes séries propres.', 'Ta maîtrise du corps est à ' + (ri ? ri.letter : 'E') + '. Un handstand de 30 secondes contre le mur, c’est la lettre B.'], btns: [btn('exo', 'Équilibre sur les mains', ' data-name="Handstand Hold"', true)] };
   }
   if (id === 'hello') {
     const h = new Date().getHours();
@@ -821,7 +821,7 @@ function followUp(text) {
   if (!f) return null;
   const recent = lastTopic.id && Date.now() - lastTopic.at < 15 * 60000 && SEANCE_IDS.has(lastTopic.id);
   if (!recent && !/ seance /.test(s)) return null;
-  const type = testDue() ? (isBeginner() ? 'd-haut' : 'A') : nextType();
+  const type = testDue() ? (isBeginner() ? 'd-haut' : 'fb1') : nextType();
   const L = plan(type, f[0]);
   const nm = MODE_L.find((m) => m[0] === f[0])[1].toLowerCase();
   return { text: ['« ' + label(type) + ' » en version ' + nm + ' : environ ' + (f[0] === 'dix' ? 10 : minutes(L, false)) + ' minutes, ' + plural(L.length, 'exercice', 'exercices') + '.', L.slice(0, 4).map((e) => exoName(e.name)).join(', ') + (L.length > 4 ? '…' : '.')], btns: modeBtns(type, f[0]), _id: 'today', fu: true };

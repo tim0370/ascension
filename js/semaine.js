@@ -2,7 +2,7 @@
 // (la semaine passée en chiffres, en équivalents parlants, et ce qui t'attend).
 import { state, save, sorted, exoName, weekGoal, setText, fr } from './store.js';
 import { esc, plural, ACTIONS, ICON, sheet, closeBtn, checkDark } from './ui.js';
-import { rotation, title, plan, minutes, weakQuality, testDue, isBeginner } from './programme.js';
+import { rotation, title, plan, TYPES, minutes, weakQuality, testDue, isBeginner } from './programme.js';
 import { forme, charge, loadOf, monday0, predictions, predLine, checkin, CI } from './forme.js';
 import { tally, equiv, tonnes, allRecords } from './bilan.js';
 import { rankInfo } from './stats.js';
@@ -90,11 +90,11 @@ export function weekPlan() {
   const lift = (d) => d.done.filter((w) => !isRun(w)).length;
   // Candidats : aujourd'hui (sans séance faite) et les jours d'après, seulement les jours possibles.
   let cand = days.filter((d) => d.i >= ti && ok(d) && !lift(d) && (d.i === 6 ? !sun.run || both : !d.done.length));
-  if (cand.length > left && cand[0] && cand[0].today && forme().score < 45) cand = cand.slice(1); // forme basse : repos aujourd'hui si on a de la marge
+  if (cand.length > left && cand[0] && cand[0].today && forme().low) cand = cand.slice(1); // forme basse : repos aujourd'hui si on a de la marge
   const lastI = Math.max(-1, ...days.filter((d) => d.i < ti && lift(d)).map((d) => d.i));
   const pick = left ? spread(cand, left, lastI) : [];
   const types = rotation(pick.length);
-  pick.forEach((d, j) => { d.kind = 'seance'; d.type = types[j]; d.label = title(types[j]); d.sub = 'environ ' + minutes(plan(types[j], ''), types[j] === 'test') + ' min' + (d.run ? ', puis la course' : ''); });
+  pick.forEach((d, j) => { d.kind = 'seance'; d.type = types[j]; d.label = title(types[j]); d.sub = 'environ ' + minutes(plan(types[j], ''), types[j] === 'test') + ' min' + (d.run ? ', puis la course' : ''); d.desc = /^fb/.test(types[j]) ? TYPES[types[j]].desc : ''; });
   if (sun.run && sun.kind !== 'seance') { sun.kind = 'course'; sun.label = sun.runLabel; sun.sub = sun.runSub; }
   for (const d of days) if (!d.kind || d.kind === 'done') d.kind = d.done.length ? 'done' : 'repos';
   // Jours possibles encore libres : la séance peut y glisser si un jour prévu saute.
@@ -131,7 +131,7 @@ function sheetPlan() {
   for (const d of P.days) {
     const head = '<span style="font-weight:600' + (d.today ? ';color:var(--gold)' : '') + '">' + d.name + ' ' + new Date(d.a).getDate() + (d.today ? ' · aujourd’hui' : '') + '</span>';
     if (d.done.length) { for (const w of d.done) h += '<button type="button" class="item" data-act="detail" data-id="' + esc(w.id) + '"><span class="kdot done"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">Fait · ' + esc(w.title) + '</span></div>' + ICON.chev + '</button>'; if (!todo(d)) continue; }
-    if (d.kind === 'seance') h += '<button type="button" class="item" data-act="prog" data-type="' + d.type + '"><span class="kdot seance"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">' + esc(d.label) + ' · ' + esc(d.sub) + '</span></div>' + ICON.chev + '</button>';
+    if (d.kind === 'seance') h += '<button type="button" class="item" data-act="prog" data-type="' + d.type + '"><span class="kdot seance"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">' + esc(d.label) + ' · ' + esc(d.sub) + '</span>' + (d.desc ? '<span class="small mut">' + esc(d.desc.replace(/^./, (c) => c.toUpperCase())) + '</span>' : '') + '</div>' + ICON.chev + '</button>';
     else if (d.kind === 'course') h += '<button type="button" class="item" data-act="gps"><span class="kdot course"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">' + esc(d.label) + ' · ' + esc(d.sub) + '</span></div>' + ICON.chev + '</button>';
     else if (d.blocked && !d.past) h += '<button type="button" class="item" data-act="noday-undo" data-k="' + dayK(d.a) + '"><span class="kdot"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">Pas possible, tu l’as dit au coach · touche si finalement tu peux</span></div>' + ICON.chev + '</button>';
     else if (d.spare) h += '<button type="button" class="item" data-act="prog"><span class="kdot"></span><div class="col grow" style="gap:2px;min-width:0">' + head + '<span class="small mut">Repos prévu · jour possible si un autre saute</span></div>' + ICON.chev + '</button>';

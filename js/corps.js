@@ -72,12 +72,14 @@ export function musclesOf(name) {
 const setsOf = (e) => (e.name === 'Running' ? e.sets.filter((s) => s.done !== false).reduce((n, s) => n + (s.d || 0) * 1.5, 0) : e.sets.filter((s) => s.done !== false).length);
 
 // Fatigue, séries de la semaine, moyenne sur 4 semaines, dernier entraînement et exercices de chaque muscle.
-export function bodyStats(now = Date.now()) {
+// noBonus : sans les défis de 30 jours (ils ne doivent pas changer ses séances).
+export function bodyStats(now = Date.now(), noBonus) {
   const z = {};
   for (const k of Object.keys(ZONES)) z[k] = { fat: 0, week: 0, month: 0, last: 0, exos: {} };
   for (const w of sorted()) {
     const age = now - w.start;
     if (age > 28 * 24 * H) break;
+    if (noBonus && w.p30) continue;
     for (const e of w.exercises) {
       const n = setsOf(e);
       if (!n) continue;

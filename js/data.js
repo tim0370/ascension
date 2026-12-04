@@ -905,6 +905,13 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 89, items: [
+    'Full Body A et B, c’est fini : un seul Full Body, composé chaque semaine pour que tes séances se complètent. La base revient (dips, rowing, pistol, pompes piquées), le reste est choisi selon ce que tu n’as pas fait depuis longtemps.',
+    '45 minutes au plus, calculées sur ton vrai rythme. Les deux premiers exercices s’enchaînent avant le repos, et les repos sont plus courts : 2 minutes sur les dips et le pistol, 1 min 30 sur les pompes, le rowing et les fentes.',
+    'Séance ratée : les suivantes récupèrent le plus important, sans s’allonger. Le dimanche, les jambes sont légères avant ta course.',
+    'Ton défi de 30 jours reste un bonus : il ne change plus rien à tes séances. L’écarté à l’élastique et les pompes au max ont quitté le programme.',
+    'Si tu prends de toi-même le lest de l’étape suivante sur toutes tes séries, l’app le note toute seule.',
+  ] },
   { v: 88, items: [
     'Le niveau disparaît : il disait seulement combien tu t’entraînes, pas à quel point tu es fort, et il contredisait ton rang. En haut de l’app, c’est maintenant ton rang, avec la barre vers le rang suivant.',
     'Ton XP ne se perd pas : tout ton XP à vie est dans Progrès, et l’XP du mois remplit la saison (Défis, partie Mois). En fin de séance, tu vois ton palier de saison.',

@@ -11,7 +11,7 @@ import { isBeginner, STEPS, curStep } from './programme.js';
 const flat = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 const catalog = () => Object.keys(EXOS).filter((n) => !EXOS[n].old);
 
-// Les exercices de tes séances : étapes actuelles de Full Body A et B, plus tes routines.
+// Les exercices de tes séances : étapes actuelles du Full Body, plus tes routines.
 function mine() {
   const s = new Set();
   if (!isBeginner() && !state.settings.noProg) for (const k of Object.keys(STEPS)) s.add(curStep(k).n);

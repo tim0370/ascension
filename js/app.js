@@ -10,7 +10,7 @@ import { rankInfo, heat, bodyLog, addWeight } from './stats.js';
 import { beep, wakeAudio, initSound, soundError } from './sound.js';
 import { hint, $, esc, norm, plural, toNum, ui, ACTIONS, ICON, checkDark, rankSvg, emblem, toast, toastUndo, sheet, closeSheet, closeSheet2, closeBtn, copyText, titleOf, VERSION, ring, chartSvg, burst, buzz } from './ui.js';
 import { routinesCard, viewWorkout, usualTime, tick, renderRest, keepAwake, onInput, feelPills } from './seance.js';
-import { progCard, progOn, isBeginner, todayList, nextInfo } from './programme.js';
+import { progCard, progOn, isBeginner, todayList, nextInfo, syncSteps } from './programme.js';
 import { formeCard, painCard, forme, formeRing, activePains } from './forme.js';
 import { weekCard, lundiBanner, weekPlan, goalWord } from './semaine.js';
 import { campNow, checkCamp } from './campagne.js';
@@ -254,7 +254,7 @@ function sheetUnknown() {
 const GUIDE = [
   ['S’entraîner', [
     ['menu', 'Le bouton rond', 'En bas au milieu de chaque écran. Un toucher ouvre ta séance (un anneau montre où tu en es si elle est commencée). Garde le doigt dessus : un éventail s’ouvre (Course, Progrès, Aujourd’hui, Défis, Menu). Glisse sur un choix et lâche pour y aller, lâche sur le bouton pour annuler.'],
-    ['prog', 'Programme guidé', 'Full Body A et B en alternance, la course le dimanche. Chaque exercice a une fourchette de répétitions : quand toutes tes séries touchent le haut, l’app te propose l’étape suivante (lest, variante, descente lente). Rien ne change sans ton accord.'],
+    ['prog', 'Programme guidé', 'Un Full Body composé pour toi chaque semaine, 45 minutes au plus, et la course le dimanche. La base revient (dips, rowing, pistol, pompes piquées), le reste complète ta semaine. Si tu rates une séance, les suivantes récupèrent le plus important. Chaque exercice a une fourchette de répétitions : quand toutes tes séries touchent le haut, l’app te propose l’étape suivante (lest, variante, descente lente). Rien ne change sans ton accord.'],
     ['exos', 'Exercices', 'Dans le menu : tous les exercices de l’app avec leur animation. Cherche par nom ou choisis une famille, puis touche un exercice pour voir comment le faire, les erreurs à éviter et tes chiffres.'],
     ['plan', 'Plan de la semaine', 'Tes 7 jours remplis par l’app : séances, course du dimanche, repos. Il se refait tout seul si tu rates un jour.'],
     ['settings', 'Choisir son programme', 'Dans les Réglages : programme complet, programme débutant (3 séances faciles au poids du corps) ou sans programme (tes routines sur l’accueil).'],
@@ -1220,6 +1220,12 @@ try {
 // v79 : son vrai rythme (29/11/2026) : 3 séances + la course = 4 par semaine, les jours possibles mercredi, vendredi,
 // samedi et dimanche, et le dimanche une séance puis la course. Appliqué une fois, seulement là où la v46 avait mis 5.
 try {
+  // v89 : les charges déjà prises de lui-même ces 10 derniers jours deviennent son étape.
+  if (!state.settings.g89) {
+    state.settings.g89 = 1;
+    for (const w of [...state.workouts].sort((a, b) => a.start - b.start)) if (Date.now() - w.start < 10 * 864e5) syncSteps(w);
+    save();
+  }
   if (!state.settings.g79) {
     state.settings.g79 = 1;
     if (state.settings.weekGoal === 5 && state.settings.level !== 'debutant' && !state.settings.noProg && state.workouts.length >= 30) { state.settings.weekGoal = 4; state.settings.days = [2, 4, 5, 6]; state.settings.sunBoth = true; }

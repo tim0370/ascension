@@ -263,7 +263,7 @@ export function loadOf(w) {
   }
   return n;
 }
-export function charge(now = Date.now()) {
+export function charge(now = Date.now(), noBonus) {
   const ws = sorted();
   let acute = 0, chronic = 0;
   const weeks = [];
@@ -272,6 +272,7 @@ export function charge(now = Date.now()) {
   for (const w of ws) {
     const age = now - w.start;
     if (age > 70 * DAY) break;
+    if (noBonus && w.p30) continue;
     const l = loadOf(w);
     if (age < 7 * DAY) acute += l;
     else if (age < 35 * DAY) chronic += l;
@@ -306,8 +307,8 @@ function ciScore(c) {
 }
 
 // Récupération des muscles que la séance va travailler (ou de ceux travaillés ces 4 derniers jours).
-function muscles(list) {
-  const z = bodyStats();
+function muscles(list, noBonus) {
+  const z = bodyStats(Date.now(), noBonus);
   let sum = 0, wsum = 0;
   const tired = {};
   if (list && list.length) {
@@ -321,10 +322,10 @@ function muscles(list) {
   return { pct: wsum ? Math.round(sum / wsum) : 100, tired: Object.keys(tired).map((k) => ZONES[k].name.toLowerCase()) };
 }
 
-export function forme(list) {
+export function forme(list, noBonus) {
   const ci = checkin();
-  const mu = muscles(list);
-  const ch = charge();
+  const mu = muscles(list, noBonus);
+  const ch = charge(Date.now(), noBonus);
   const cs = ch.ratio === null || ch.ratio <= 1.15 ? 100 : ch.ratio >= 1.6 ? 20 : Math.round(100 - ((ch.ratio - 1.15) / 0.45) * 80);
   const chTxt = ch.ratio === null ? 'Pas encore assez d’historique récent pour la comparer.' : ch.ratio > 1.15 ? '7 derniers jours : ' + Math.round((ch.ratio - 1) * 100) + ' % au-dessus de ta moyenne.' : ch.ratio < 0.7 ? '7 derniers jours plus calmes que d’habitude : tu es frais.' : '7 derniers jours dans ta moyenne.';
   const muTxt = mu.tired.length ? 'Encore fatigués : ' + mu.tired.slice(0, 3).join(', ') + '.' : mu.pct >= 90 ? 'Tout ce que tu vas travailler est récupéré.' : 'Presque récupéré.';
@@ -346,11 +347,13 @@ export function forme(list) {
   const word = s >= 85 ? 'Au top' : s >= 70 ? 'Bonne forme' : s >= 45 ? 'Forme moyenne' : 'Forme basse';
   const t0 = day0(Date.now());
   const trained = state.workouts.some((w) => w.start >= t0 && !w.quick && !w.boss);
-  const mode = s < 45 || lightWeek() ? 'leger' : s >= 85 && ci ? 'record' : '';
+  // Le défi de 30 jours est un bonus : à lui seul, il n'allège jamais la séance.
+  const low = s < 45 && (noBonus || !state.workouts.some((w) => w.p30 && Date.now() - w.start < 7 * DAY) || forme(list, true).score < 45);
+  const mode = low || lightWeek() ? 'leger' : s >= 85 && ci ? 'record' : '';
   const advice = trained ? 'Séance faite aujourd’hui. Ta forme de demain se joue cette nuit : dors bien.' : mode === 'leger' ? (lightWeek() ? 'Semaine légère : une série de moins partout, pour recharger.' : 'Séance allégée aujourd’hui (une série de moins partout), ou repos.')
     : mode === 'record' ? 'Jour idéal pour battre un record : donne tout sur les exercices principaux.'
       : s >= 70 ? 'Fais ta séance en entier.' : 'Séance normale, sans forcer la toute dernière série.';
-  return { score: s, est: !ci, ci, parts, tone, word, mode, advice, muscles: mu, charge: ch };
+  return { score: s, low, est: !ci, ci, parts, tone, word, mode, advice, muscles: mu, charge: ch };
 }
 
 const COL = { ok: '#3FD69B', mid: '#FFB03B', low: '#FF5A6E' };

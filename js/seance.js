@@ -2,7 +2,7 @@
 // repos, choix et fiche d'un exercice, modification d'une routine ou d'une séance passée, bilan de fin.
 import { EXOS, FICHES, WARMUP, GROUPES, AKA } from './data.js';
 import { figure } from './anim.js';
-import { progCard, progDone, progPlan, progOn, stepEntry, stepUp, nextStep, curStep, stepDesc, STEPS } from './programme.js';
+import { progCard, progDone, progPlan, progOn, stepEntry, stepUp, nextStep, curStep, stepDesc, STEPS, modelMin } from './programme.js';
 import { predictions, whenTxt, checkin, dayKey } from './forme.js';
 import { p30Done } from './prog30.js';
 import { monthAgo } from './coach.js';
@@ -94,6 +94,7 @@ export function sheetRoutine(id) {
 // ---------- Démarrer ----------
 // Prépare un exercice pour la séance : valeurs de la dernière fois, et un objectif un cran au-dessus.
 function buildExo(name, sets, title) {
+  if (title === 'Full Body') title = ''; // v89 : séance qui change chaque semaine, on compare à la dernière fois de l'exercice
   const last = title && sorted().find((w) => norm(w.title) === norm(title) && w.exercises.some((e) => e.name === name));
   const prev = last ? last.exercises.find((e) => e.name === name).sets : lastSets(name);
   const time = measureOf(name) === 'time';
@@ -163,7 +164,7 @@ function stepify(ex, pe) {
 // Démarre une séance préparée par le programme guidé (programme.js).
 export function startPlan(p) {
   const a = { title: p.title, label: p.label, routineId: null, start: Date.now(), view: 'list', idx: 0, setIdx: 0, rest: null, prog: p.prog,
-    exercises: p.exercises.map((e) => Object.assign(buildExo(e.name, e.sets, p.title), e.bloc ? { bloc: e.bloc } : {}, e.alt ? { alt: e.alt } : {})) };
+    exercises: p.exercises.map((e) => Object.assign(buildExo(e.name, e.sets, p.title), e.bloc ? { bloc: e.bloc } : {}, e.alt ? { alt: e.alt } : {}, e.ss ? { ss: true } : {})) };
   if (!p.test) p.exercises.forEach((pe, i) => { if (pe.step) stepify(a.exercises[i], pe); });
   // Re-test : au poids du corps, et sans objectif affiché (c'est ton max du jour).
   if (p.test) { a.test = true; for (const e of a.exercises) { for (const x of e.sets) x.w = 0; e.goals = e.goals.map(() => null); } }
@@ -377,7 +378,7 @@ function sheetExMenu(i) {
     + item('ex-measure', time ? 'Compter en répétitions' : 'Compter en secondes')
     + item('ex-lest', lest ? 'Enlever le lest' : 'Ajouter un lest')
     + item('del-exo', 'Retirer de la séance')
-    + (ex.step && STEPS[ex.step] ? item('ex-off', 'Ne plus le mettre dans Full Body A et B') : '') + '</div>'
+    + (ex.step && STEPS[ex.step] ? item('ex-off', 'Ne plus le mettre dans mes séances') : '') + '</div>'
     + '<label class="col" style="gap:8px"><span class="label">Note pour cet exercice</span><input class="textin" id="ex-note" data-i="' + i + '" placeholder="Par exemple : prise large, banc au cran 3" value="' + esc(ex.note || '') + '"></label>'
     + '<div class="col" style="gap:8px"><span class="label">Repos après chaque série</span><div class="row" style="flex-wrap:wrap;gap:8px">'
     + [45, 60, 90, 120, 150, 180, 240].map((s) => '<button type="button" class="pill sm ' + (s === rest ? 'gold-btn' : 'glass') + '" data-act="ex-rest" data-i="' + i + '" data-s="' + s + '">' + clock(s) + '</button>').join('') + '</div></div>' + closeBtn);
@@ -675,6 +676,8 @@ function finishWorkout() {
   const qBefore = new Set(dailyQuests().filter((q) => q.done).map((q) => q.id));
   const w = { id: 'a' + a.start, title: a.title, start: a.start, end: Date.now(), exercises };
   if (a.prog) w.prog = a.prog;
+  // Durée calculée pour les séries vraiment faites : comparée à la vraie durée, elle donne son rythme (pace).
+  if (a.prog && /^fb/.test(a.prog.type)) w.mod = Math.round(modelMin(a.exercises.map((e) => ({ name: e.name, rest: e.rest, ss: e.ss, sets: e.sets.filter((s) => s.done) })).filter((e) => e.sets.length)));
   if (a.p30) { w.p30 = a.p30; w.quick = true; }
   if (a.prog && !a.test) {
     const duels = a.exercises.flatMap((e) => e.sets.filter((x) => x.done && x.gh !== undefined));
@@ -1016,6 +1019,8 @@ export function onInput(t) {
 }
 
 // ---------- Actions ----------
+// L'exercice i s'en va : celui d'avant ne doit plus s'enchaîner avec le suivant.
+const unlink = (a, i) => { const p = a.exercises[i - 1]; if (p && p.ss) p.ss = false; };
 const edExo = (el) => ui.edit.draft.exercises[+el.dataset.e];
 Object.assign(ACTIONS, {
   'prog-start': (el) => {
@@ -1122,15 +1127,16 @@ Object.assign(ACTIONS, {
   },
   'ex-rest': (el) => { const i = +el.dataset.i, ex = state.active.exercises[i]; setPref(ex.name, { rest: +el.dataset.s }); if (ex.rest) ex.rest = +el.dataset.s; save(); sheetExMenu(i); },
   'ex-swapi': (el) => { const a = state.active; a.idx = +el.dataset.i; closeSheet(); ACTIONS['ex-swap'](el); },
-  'ex-later': (el) => { const a = state.active, i = +el.dataset.i, [ex] = a.exercises.splice(i, 1); a.exercises.push(ex); if (a.idx === i) { a.idx = Math.max(0, a.exercises.findIndex((e) => !exDone(e))); a.setIdx = firstTodo(a.exercises[a.idx]); } else if (a.idx > i) a.idx -= 1; save(); closeSheet(); render(); toast(exoName(ex.name) + ' : à la fin de la séance'); },
+  'ex-later': (el) => { const a = state.active, i = +el.dataset.i; unlink(a, i); const [ex] = a.exercises.splice(i, 1); a.exercises.push(ex); if (a.idx === i) { a.idx = Math.max(0, a.exercises.findIndex((e) => !exDone(e))); a.setIdx = firstTodo(a.exercises[a.idx]); } else if (a.idx > i) a.idx -= 1; save(); closeSheet(); render(); toast(exoName(ex.name) + ' : à la fin de la séance'); },
   'ex-reset': (el) => { const ex = state.active.exercises[+el.dataset.i]; const g = ex.ghost || []; ex.sets.forEach((x, k) => { const p = g[k] || g[g.length - 1]; if (!x.done && p) { x.r = p.r; x.t = p.t; x.w = p.w; } }); save(); closeSheet(); render(); toast('Remis comme la dernière fois'); },
   'ex-stepup': (el) => {
     const a = state.active, i = +el.dataset.i, ex = a.exercises[i];
     if (!ex || !ex.step || !stepUp(ex.step)) return;
     const pe = stepEntry(ex.step, ex.sets.length), done = ex.sets.filter((x) => x.done);
     const nw = buildExo(pe.name, pe.sets, a.title);
-    Object.assign(nw, ex.bloc ? { bloc: ex.bloc } : {});
+    Object.assign(nw, ex.bloc ? { bloc: ex.bloc } : {}, ex.ss ? { ss: true } : {});
     stepify(nw, Object.assign({}, pe, { ready: false, stall: false }));
+    if (ex.rest) nw.rest = ex.rest;
     nw.coach = 'Nouvelle étape : repars à ' + pe.lo + ', puis monte d’une répétition à chaque séance.'; nw.ghost = null;
     if (done.length && pe.name === ex.name) { nw.sets.splice(0, done.length, ...done); }
     a.exercises[i] = nw; a.setIdx = firstTodo(nw);
@@ -1141,12 +1147,13 @@ Object.assign(ACTIONS, {
     const a = state.active, i = +el.dataset.i, ex = a.exercises[i];
     if (!ex || !ex.step || !confirm('Ne plus mettre « ' + exoName(ex.name) + ' » dans tes séances ? Tu pourras le remettre dans la fenêtre du programme.')) return;
     state.settings.offSteps = Object.assign({}, state.settings.offSteps, { [ex.step]: true });
-    if (!ex.sets.some((x) => x.done)) { a.exercises.splice(i, 1); if (a.idx > i) a.idx -= 1; a.idx = Math.max(0, Math.min(a.idx, a.exercises.length - 1)); if (!a.exercises.length) a.view = 'list'; else a.setIdx = firstTodo(a.exercises[a.idx]); }
+    if (!ex.sets.some((x) => x.done)) { unlink(a, i); a.exercises.splice(i, 1); if (a.idx > i) a.idx -= 1; a.idx = Math.max(0, Math.min(a.idx, a.exercises.length - 1)); if (!a.exercises.length) a.view = 'list'; else a.setIdx = firstTodo(a.exercises[a.idx]); }
     save(); closeSheet(); render(); toast('Retiré du programme. « Remettre » dans la fenêtre du programme.');
   },
   'del-exo': (el) => {
     const a = state.active, i = +el.dataset.i;
     if (!confirm('Retirer cet exercice de la séance ?')) return;
+    unlink(a, i);
     a.exercises.splice(i, 1);
     if (a.idx > i) a.idx -= 1;
     a.idx = Math.max(0, Math.min(a.idx, a.exercises.length - 1));
