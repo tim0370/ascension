@@ -28,7 +28,7 @@ import './chrono.js';
 import './retour.js';
 import { coachCard } from './coach.js';
 import { initFan } from './fan.js';
-import { intro, medaille } from './flammes.js';
+import { intro } from './soleil.js';
 import './pc.js';
 import { applyBg, bgThumb, FONDS, setBgInfo } from './fond.js';
 import './parcours.js';
@@ -1229,9 +1229,9 @@ try {
   }
 } catch (e) { console.error('v79', e); }
 if (state.active) { ui.tab = 'workout'; keepAwake(); }
-// Animation de démarrage (flammes.js, avec l'hexagone du rang) : seulement à un vrai démarrage, jamais en pleine séance ni juste après une mise à jour.
+// Animation de démarrage (soleil.js : le soleil de l'icône se fait trancher) : seulement à un vrai démarrage, jamais en pleine séance ni juste après une mise à jour.
 try {
-  if (!state.active && !/[?&]maj=/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const k = rankInfo().rank; intro({ emblem: medaille(k.letter), name: 'Rang ' + k.letter }); }
+  if (!state.active && !/[?&]maj=/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) intro({ name: 'Rang ' + rankInfo().rank.letter });
 } catch (e) { console.error('intro', e); }
 initSound();
 render();
