@@ -905,6 +905,9 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 91, items: [
+    'Le dimanche, les pompes piquées passent en premier, enchaînées avec le rowing, pour les faire avec les épaules fraîches. Les dips viennent juste après.',
+  ] },
   { v: 90, items: [
     'L’app s’appelle maintenant Drengr : chez les Vikings, quelqu’un de courageux qui tient parole. Sous l’icône de ton téléphone, l’ancien nom reste pour l’instant, c’est normal. Ne supprime pas l’icône.',
     'Noter une série : six nombres autour de ton objectif, un toucher et c’est réglé. Les boutons plus et moins restent là.',

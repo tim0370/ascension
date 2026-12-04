@@ -235,11 +235,14 @@ function compose(c, mode, sp) {
   const due = (k) => on(k) && need(k) > 0 && (!c.prev.includes(k) || after < Math.ceil(need(k) / 3));
   const pick2 = (k, alt) => (!on(k) ? (on(alt) ? alt : null) : !on(alt) || due(k) || (need(k) <= 0 && c.prev.includes(alt)) ? k : alt);
   const few = mode === 'court' || mode === 'dix' ? 2 : 3;
-  const pair = [pick2('dips', 'decline'), pick2('dbrow', 'bandrow')].filter(Boolean).map((k) => [k, mode === 'gros' ? 4 : few]);
+  // Le dimanche (c.run), les pompes piquées passent en premier, épaules fraîches : les dips viennent après.
+  const press = pick2('dips', 'decline'), pikeOn = due('pike'), pike1 = !!c.run && pikeOn;
+  const pair = [pike1 ? 'pike' : press, pick2('dbrow', 'bandrow')].filter(Boolean).map((k) => [k, mode === 'gros' ? 4 : few]);
   if (mode === 'dix') return { items: pair, pair: pair.length === 2 };
   const leg = pick2('pistol', 'lunge'), main = [];
+  if (pike1 && press) main.push([press, few]);
   if (leg) main.push([leg, c.run ? 2 : few]);
-  if (due('pike')) main[c.run ? 'unshift' : 'push'](['pike', few]);
+  if (pikeOn && !pike1) main.push(['pike', few]);
   const items = pair.concat(main), dbl = pair.length === 2, max = BUDGET[mode] || 47;
   const est = (L) => sp * modelMin(L.map(([k, n], i) => ({ name: curStep(k).n, rest: STEPS[k].rest, ss: dbl && i === 0, sets: Array(n) })).map((e, i, A) => (dbl && i === 1 ? Object.assign(e, { rest: Math.max(e.rest, A[0].rest) }) : e)));
   // Trop long à son rythme : une série de moins en partant de la fin, puis un exercice de moins.
@@ -249,7 +252,7 @@ function compose(c, mode, sp) {
   const has = (k) => items.some((x) => x[0] === k);
   const score = (k) => lag(k, c.mon) + ACC[k] - (c.done[k] ? 6 : 0) - (ABS.includes(k) && ABS.some((a) => c.done[a]) ? 1.5 : 0);
   let pool = Object.keys(ACC).filter((k) => on(k) && !(k === 'calf' && c.run)).sort((a, b) => score(b) - score(a));
-  if (mode === 'gros') pool = [c.run ? null : leg === 'pistol' ? 'lunge' : 'pistol', 'pike', pair[0] && pair[0][0] === 'dips' ? 'decline' : null].filter((k) => k && on(k)).concat(pool);
+  if (mode === 'gros') pool = [c.run ? null : leg === 'pistol' ? 'lunge' : 'pistol', 'pike', press === 'dips' ? 'decline' : null].filter((k) => k && on(k)).concat(pool);
   for (const k of pool) {
     if (has(k) || (ABS.includes(k) && ABS.some(has))) continue;
     const n = k === 'calf' || BASE_Q[k] || k === 'lunge' || k === 'decline' ? few : 2;
@@ -586,6 +589,7 @@ export function whyList(type, list, f, auto) {
     if (base.length) out.push('Ta base, celle qui revient chaque semaine et où tu progresses : ' + base.map(nm).join(', ') + '.');
     if (plus.length) out.push('Choisis pour compléter ta semaine : ' + plus.map((k) => { const l = lag(k, W.mon); return nm(k) + (W.done[k] ? '' : l >= 5 ? ' (pas fait depuis longtemps)' : l > 1 ? ' (pas fait depuis ' + l + ' semaines)' : ''); }).join(', ') + '.');
     if (list[0] && list[0].ss) out.push('Les deux premiers s’enchaînent : une série de chaque, puis le repos. L’un pousse, l’autre tire, donc tu gagnes du temps sans perdre de force.');
+    if (ks[0] === 'pike') out.push('Les pompes piquées passent en premier : tes épaules sont fraîches, c’est là que tu peux progresser dessus. Les dips viennent après.');
     if (S.run) out.push('Jambes légères : ta course vient après.');
     if (!S.next && W.n - W.ws.length > W.left) out.push('Il reste moins de jours que de séances : le plus important passe en premier, sans allonger la séance.');
     const R = readyKeys(list);
