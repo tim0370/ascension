@@ -495,8 +495,8 @@ function answer(id, arg) {
   }
   if (id === 'thanks') return { text: [pick(['Avec plaisir. Continue comme ça.', 'De rien. On se retrouve après ta séance.', 'Quand tu veux.'])] };
   if (id === 'who') return iaState().st === 'ready'
-    ? { text: ['Je suis le coach d’Ascension. Une petite IA rangée dans ton téléphone m’aide à comprendre tes questions, même mal écrites, sans internet.', 'Mes réponses, elles, sont calculées sur tes séances, ton bilan du matin et ta balance : je n’invente rien. Plus tu notes, plus elles sont précises.'] }
-    : { text: ['Je suis le coach d’Ascension. Je ne suis pas une IA en ligne : je lis tes séances, ton bilan du matin et ta balance, directement dans ton téléphone, et je calcule mes réponses.', 'Rien ne part sur internet. Plus tu notes, plus mes réponses sont précises.'] };
+    ? { text: ['Je suis le coach de Drengr. Une petite IA rangée dans ton téléphone m’aide à comprendre tes questions, même mal écrites, sans internet.', 'Mes réponses, elles, sont calculées sur tes séances, ton bilan du matin et ta balance : je n’invente rien. Plus tu notes, plus elles sont précises.'] }
+    : { text: ['Je suis le coach de Drengr. Je ne suis pas une IA en ligne : je lis tes séances, ton bilan du matin et ta balance, directement dans ton téléphone, et je calcule mes réponses.', 'Rien ne part sur internet. Plus tu notes, plus mes réponses sont précises.'] };
   if (id === 'quests') {
     const L = dailyQuests();
     if (!L.length) return { text: ['Tes quêtes du jour arrivent après ta première séance : trois petits défis calés sur tes records, chaque jour.'] };

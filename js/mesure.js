@@ -27,7 +27,7 @@ export async function startPulse(onDone) {
   try {
     me.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 30 } }, audio: false });
   } catch (e) {
-    say('Caméra refusée ou absente. Autorise-la pour Ascension, ou prends ton pouls au poignet.');
+    say('Caméra refusée ou absente. Autorise-la pour l’app, ou prends ton pouls au poignet.');
     if (P === me) me.fail = true;
     return false;
   }

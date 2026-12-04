@@ -55,7 +55,7 @@ async function start() {
   try {
     me.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } }, audio: false });
   } catch (e) {
-    const st = $('cam-st'); if (st) st.textContent = 'Caméra refusée : autorise-la pour Ascension dans les réglages.';
+    const st = $('cam-st'); if (st) st.textContent = 'Caméra refusée : autorise-la pour l’app dans les réglages.';
     return;
   }
   if (cam !== me) { me.stream.getTracks().forEach((t) => t.stop()); return; }

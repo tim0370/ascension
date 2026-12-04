@@ -3,7 +3,7 @@
 // v49 : envoyées en texte brut (avant, le format JSON demandait une requête préalable qui échouait quand
 // l'iPhone mettait l'app en veille : les rappels n'étaient jamais enregistrés).
 // L'app calcule elle-même ses prochains rappels et les confie au petit programme Cloudflare (dossier ascension-push),
-// qui les envoie à l'heure exacte. Sur iPhone : seulement si Ascension est ouverte depuis l'icône de l'écran d'accueil.
+// qui les envoie à l'heure exacte. Sur iPhone : seulement si Drengr est ouverte depuis l'icône de l'écran d'accueil.
 import { state, save, exoName } from './store.js';
 import { ACTIONS, toast } from './ui.js';
 import { streak } from './quetes.js';
@@ -184,11 +184,11 @@ async function subscribe() {
 let lastSub = 0;
 
 export async function enablePush(after) {
-  if (!pushPossible()) { toast('Ouvre Ascension depuis son icône sur l’écran d’accueil pour activer les notifications'); return; }
+  if (!pushPossible()) { toast('Ouvre l’app depuis son icône sur l’écran d’accueil pour activer les notifications'); return; }
   // La demande doit partir tout de suite après le toucher, sinon l'iPhone la refuse.
   let perm;
   try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; }
-  if (perm !== 'granted') { toast('Notifications refusées : autorise-les dans Réglages de l’iPhone, Notifications, Ascension'); return; }
+  if (perm !== 'granted') { toast('Notifications refusées : autorise-les dans Réglages de l’iPhone, Notifications, puis le nom sous l’icône de l’app'); return; }
   try {
     await subscribe();
     state.settings.push = true; save();

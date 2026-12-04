@@ -149,7 +149,7 @@ function slides(y, m) {
   const name = MOIS[m];
   const delta = (a, b, unit) => { if (!b) return ''; const d = Math.round(((a - b) / b) * 100); return d === 0 ? 'Pareil qu’en ' + MOIS[pm.getMonth()] : (d > 0 ? '+' : '') + d + ' % par rapport à ' + MOIS[pm.getMonth()] + (unit || ''); };
   const S = [];
-  S.push({ c: 'v', h: '<span class="st-k">Ascension</span><span class="st-big">' + name.charAt(0).toUpperCase() + name.slice(1) + '</span><span class="st-sub">' + (t.n ? 'Ton mois en chiffres. Touche l’écran pour avancer.' : 'Pas encore de séance ce mois-ci.') + '</span>' });
+  S.push({ c: 'v', h: '<span class="st-k">Drengr</span><span class="st-big">' + name.charAt(0).toUpperCase() + name.slice(1) + '</span><span class="st-sub">' + (t.n ? 'Ton mois en chiffres. Touche l’écran pour avancer.' : 'Pas encore de séance ce mois-ci.') + '</span>' });
   if (!t.n) return S;
   // Calendrier du mois
   const first = (new Date(y, m, 1).getDay() + 6) % 7;
@@ -232,7 +232,7 @@ async function shareBilan() {
   g.fillStyle = glow; g.fillRect(0, 0, W, H);
   const gold = g.createLinearGradient(0, 300, 0, 520); gold.addColorStop(0, '#F4E6BC'); gold.addColorStop(1, '#B8913F');
   const text = (s, x, yy, font, color, align) => { g.font = font; g.fillStyle = color; g.textAlign = align || 'left'; g.fillText(s, x, yy); };
-  text('ASCENSION', 80, 130, '600 34px "Barlow Condensed", sans-serif', '#C2B3FF');
+  text('DRENGR', 80, 130, '600 34px "Barlow Condensed", sans-serif', '#C2B3FF');
   text('Bilan de ' + MOIS[m] + ' ' + y, 80, 250, '700 76px "Barlow Condensed", sans-serif', '#F4F2F8');
   text('+' + sp(t.xp) + ' XP', 80, 420, '700 130px "Barlow Condensed", sans-serif', gold);
   const cells = [[String(t.days.size), 'jours actifs'], [tonnes(t.kg), 'soulevées'], [sp(t.pompes), 'pompes'], [sp(t.dips), 'dips'], [fr(t.km, 1) + ' km', 'courus'], [String(t.recs.length), 'records']];

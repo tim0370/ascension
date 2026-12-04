@@ -28,8 +28,7 @@ import './chrono.js';
 import './retour.js';
 import { coachCard } from './coach.js';
 import { initFan } from './fan.js';
-import { intro } from './intro.js';
-import { persoNow, persoImg, sheetPerso, playPerso } from './perso.js';
+import { intro, medaille } from './flammes.js';
 import './pc.js';
 import { applyBg, bgThumb, FONDS, setBgInfo } from './fond.js';
 import './parcours.js';
@@ -116,8 +115,8 @@ function viewHome() {
   const title = myTitle();
   if (fx.fresh.length) setTimeout(() => { burst(); toast('Haut fait : ' + fx.fresh[0].label, true); }, 600);
 
-  let h = '<div class="topbar"><button type="button" class="emb tap" data-act="profile" aria-label="Mon profil">' + (persoImg('emb') || rankSvg(info.rank.letter, false, null, 'emb')) + '</button>'
-    + '<button type="button" class="who tap" data-act="rank"><span class="label violet">' + esc(persoNow() ? persoNow().name : (title || 'Ton rang')) + (info.next ? ' · vers ' + info.next.letter : '') + '</span>'
+  let h = '<div class="topbar"><button type="button" class="emb tap" data-act="profile" aria-label="Mon profil">' + rankSvg(info.rank.letter, false, null, 'emb') + '</button>'
+    + '<button type="button" class="who tap" data-act="rank"><span class="label violet">' + esc(title || 'Ton rang') + (info.next ? ' · vers ' + info.next.letter : '') + '</span>'
     + (info.next ? '<span class="h2">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + '</span><div class="bar thin" style="width:100%"><div style="width:' + Math.round(info.ratio * 100) + '%"></div></div>' : '<span class="h2">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + '</span>') + '</button>'
     + flamePill(st) + '</div>';
   // v72 : avec le programme, le coach (petit bonhomme) remplace la date en haut ; les cartes viennent dessous.
@@ -233,7 +232,7 @@ function viewDefis() {
 // ---------- Moi : profil, historique, réglages ----------
 function viewMoi() {
   const lv = levelInfo(totalXp()), info = rankInfo(), title = myTitle();
-  let h = '<section class="glass card row tap" role="button" tabindex="0" data-act="profile" style="gap:14px;align-items:center"><span class="moiemb">' + (persoImg('emb') || rankSvg(info.rank.letter, false, null, 'emb')) + '</span><div class="col grow" style="gap:4px;min-width:0"><span class="label violet">' + esc(persoNow() ? persoNow().name : 'Mon profil') + '</span><span class="h2">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + '</span><div class="bar thin"><div style="width:' + Math.round((info.next ? info.ratio : 1) * 100) + '%"></div></div><span class="small mut">' + (info.next ? (info.tests.length - info.passed) + ' défis pour le rang ' + info.next.letter : 'Rang le plus haut') + '</span></div>' + ICON.chev + '</section>';
+  let h = '<section class="glass card row tap" role="button" tabindex="0" data-act="profile" style="gap:14px;align-items:center"><span class="moiemb">' + rankSvg(info.rank.letter, false, null, 'emb') + '</span><div class="col grow" style="gap:4px;min-width:0"><span class="label violet">' + 'Mon profil' + '</span><span class="h2">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + '</span><div class="bar thin"><div style="width:' + Math.round((info.next ? info.ratio : 1) * 100) + '%"></div></div><span class="small mut">' + (info.next ? (info.tests.length - info.passed) + ' défis pour le rang ' + info.next.letter : 'Rang le plus haut') + '</span></div>' + ICON.chev + '</section>';
   h += '<div class="tiles3">' + [['settings', ICON.gear, 'Réglages'], ['guide', ICON.book, 'Guide'], ['export', ICON.save, 'Sauvegarder']].map(([a, ic, l]) => '<button type="button" class="glass tile3" data-act="' + a + '"><span class="ico">' + ic + '</span><span class="small" style="font-weight:600">' + l + '</span></button>').join('') + '</div>';
   return h + viewHistory();
 }
@@ -243,7 +242,7 @@ function viewMoi() {
 function sheetUnknown() {
   const list = unknownExos();
   const opts = '<option value="">Choisir…</option>' + Object.keys(EXOS).filter((k) => !EXOS[k].old).sort((a, b) => exoName(a).localeCompare(exoName(b), 'fr')).map((k) => '<option value="' + esc(k) + '">' + esc(exoName(k)) + '</option>').join('');
-  let h = '<div class="col" style="gap:4px"><span class="label violet">Historique</span><h1 class="h1">Exercices non reconnus</h1><span class="small mut">Ces noms ne sont pas dans le catalogue d’Ascension : leurs séries ne comptent pas dans tes pompes à vie, tes dips ni ton rang. Relie chacun à l’exercice qui correspond, ou laisse-le s’il n’a rien à voir.</span></div>';
+  let h = '<div class="col" style="gap:4px"><span class="label violet">Historique</span><h1 class="h1">Exercices non reconnus</h1><span class="small mut">Ces noms ne sont pas dans le catalogue de Drengr : leurs séries ne comptent pas dans tes pompes à vie, tes dips ni ton rang. Relie chacun à l’exercice qui correspond, ou laisse-le s’il n’a rien à voir.</span></div>';
   if (!list.length) h += '<section class="glass card"><span class="mut">Tout ton historique est reconnu.</span></section>';
   h += list.map((x, i) => '<section class="glass card col" style="gap:10px"><div class="col" style="gap:2px"><span style="font-weight:700">' + esc(x.name) + '</span><span class="small mut">' + plural(x.sets, 'série', 'séries') + ' · ' + plural(x.n, 'séance', 'séances') + ' · dernière le ' + dateFr(x.last, true) + '</span></div>'
     + '<div class="row" style="gap:8px"><label class="field grow" style="height:48px"><select id="unk-' + i + '" aria-label="Exercice correspondant" style="width:100%;background:none;border:0;color:inherit;font:inherit">' + (guessExo(x.name) ? opts.replace('value="' + esc(guessExo(x.name)) + '"', 'value="' + esc(guessExo(x.name)) + '" selected') : opts) + '</select></label><button type="button" class="pill gold-btn" data-act="unknown-set" data-i="' + i + '" data-name="' + esc(x.name) + '">Relier</button></div></section>').join('');
@@ -311,7 +310,7 @@ const GUIDE = [
   ]],
 ];
 function sheetGuide() {
-  let h = '<div class="col" style="gap:4px"><span class="label violet">Guide</span><h1 class="h1">Tout ce que fait Ascension</h1><span class="small mut">Touche une ligne pour l’ouvrir. Tout marche sans internet, et tes données restent dans ton téléphone.</span></div>';
+  let h = '<div class="col" style="gap:4px"><span class="label violet">Guide</span><h1 class="h1">Tout ce que fait Drengr</h1><span class="small mut">Touche une ligne pour l’ouvrir. Tout marche sans internet, et tes données restent dans ton téléphone.</span></div>';
   for (const [title, items] of GUIDE) {
     h += '<span class="label">' + title + '</span><div class="list">' + items.map(([act, name, txt]) => '<' + (act ? 'button type="button" data-act="' + act + '"' : 'div') + ' class="item"><div class="col grow" style="gap:2px"><span style="font-weight:600">' + name + '</span><span class="small mut">' + txt + '</span></div>' + (act ? ICON.chev : '') + '</' + (act ? 'button' : 'div') + '>').join('') + '</div>';
   }
@@ -428,10 +427,10 @@ function sheetProfile() {
   const info = rankInfo();
   const ks = skins(), lv = levelInfo(totalXp());
   const ck = ks.includes(state.settings.skin) ? state.settings.skin : 'or';
-  let h = '<div class="col center" style="gap:8px">' + (persoNow() ? '<button type="button" class="pbig tap" data-act="perso" aria-label="Changer de personnage">' + persoImg() + '</button><span class="label" style="color:' + persoNow().col + '">' + esc(persoNow().name) + '</span>' : rankSvg(info.rank.letter, false, null, 'emblem-sm')) + '<h1 class="h1">Profil</h1><span class="small mut">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + '</span><span class="small mut">' + totalXp().toLocaleString('fr-FR') + ' XP gagnés en tout</span></div>'
-    + (persoNow() ? '<button type="button" class="pill glass wide" data-act="perso">Changer de personnage</button>' : '<span class="label">Couleur de l’emblème</span><div class="skins">'
+  let h = '<div class="col center" style="gap:8px">' + rankSvg(info.rank.letter, false, null, 'emblem-sm') + '<h1 class="h1">Profil</h1><span class="small mut">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + '</span><span class="small mut">' + totalXp().toLocaleString('fr-FR') + ' XP gagnés en tout</span></div>'
+    + '<span class="label">Couleur de l’emblème</span><div class="skins">'
     + Object.keys(SKINS).map((k) => { const on = ks.includes(k); return '<button type="button" class="skin' + (k === ck ? ' on' : '') + (on ? '' : ' lock') + '" data-act="' + (on ? 'set-skin' : 'feats') + '" data-k="' + k + '">' + rankSvg(info.rank.letter, false, SKINS[k], 'x') + esc(SKINS[k].name) + '</button>'; }).join('')
-    + '</div><span class="small mut">Les couleurs grisées se gagnent avec les hauts faits et la saison (palier 15).</span>')
+    + '</div><span class="small mut">Les couleurs grisées se gagnent avec les hauts faits et la saison (palier 15).</span>'
     ;
   h += '<div class="row"><button type="button" class="pill glass grow" data-act="career">Ma carrière</button><button type="button" class="pill glass grow" data-act="bilans">Bilans du mois</button></div><button type="button" class="pill glass wide" data-act="parcours">Mon parcours</button>';
   sheet(h + closeBtn);
@@ -580,11 +579,10 @@ function sheetSettings() {
   h += sgroup('Notifications', pushOn()
     ? [stog('notif-off', 'notif', 'Notifications', true), srow('set-sub', 'clock', 'Heure des rappels', notifHour() + ' h', ' data-k="notif"'), srow('notif-test', 'notif', 'Envoyer une notification d’essai')]
     : [srow('notif-on', 'notif', 'Activer les notifications')],
-    pushOn() ? 'Choisis l’heure et les rappels que tu veux recevoir dans « Heure des rappels ».' : 'Sur iPhone, ouvre Ascension depuis son icône de l’écran d’accueil pour pouvoir les activer.');
+    pushOn() ? 'Choisis l’heure et les rappels que tu veux recevoir dans « Heure des rappels ».' : 'Sur iPhone, ouvre l’app depuis son icône de l’écran d’accueil pour pouvoir les activer.');
   h += sgroup('Profil', [
     '<label class="srow"><span class="mico">' + ICON.user + '</span><span class="grow mt">Âge</span><input id="set-age" class="sin" inputmode="numeric" placeholder="—" aria-label="Ton âge" value="' + (state.settings.age || '') + '"><span class="sv">ans</span></label>',
     srow('body', 'scale', 'Poids', kg),
-    srow('perso', 'user', 'Ton personnage', persoNow() ? esc(persoNow().name) : 'à choisir'),
     srow('profile', 'medal', 'Rang, XP et emblème'),
   ], 'Ton âge et ton poids ajustent les lettres de tes 5 qualités : 20 pompes ne valent pas la même chose à 55 kg et à 90 kg.');
   h += sgroup('Données', [
@@ -887,7 +885,7 @@ function sheetWelcome(step) {
   const dots = '<div class="wdots">' + [0, 1, 2, 3].map((i) => '<i class="' + (i <= step ? 'on' : '') + '"></i>').join('') + '</div>';
   let h = dots;
   if (step === 0) {
-    h += '<span class="label violet">Bienvenue</span><h1 class="h1">Ascension</h1><span class="mut">Ton carnet d’entraînement au poids du corps. Il choisit ta séance, compte tes progrès et te donne un rang de E à Z sur 5 qualités : force, explosivité, vitesse, endurance et maîtrise du corps.</span>'
+    h += '<span class="label violet">Bienvenue</span><h1 class="h1">Drengr</h1><span class="mut">Ton carnet d’entraînement au poids du corps. Il choisit ta séance, compte tes progrès et te donne un rang de E à Z sur 5 qualités : force, explosivité, vitesse, endurance et maîtrise du corps.</span>'
       + '<span class="label">Pour calculer ton rang</span><div class="slist">'
       + '<label class="srow"><span class="mico">' + ICON.user + '</span><span class="grow mt">Âge</span><input id="set-age" class="sin" inputmode="numeric" placeholder="—" value="' + (st.age || '') + '"><span class="sv">ans</span></label>'
       + '<label class="srow"><span class="mico">' + ICON.scale + '</span><span class="grow mt">Poids</span><input id="w-kg" class="sin" inputmode="decimal" placeholder="—" value="' + (bodyLog().length ? bodyLog()[0].kg : '') + '"><span class="sv">kg</span></label></div>'
@@ -920,9 +918,9 @@ Object.assign(ACTIONS, {
   wel: (el) => { welSave(); sheetWelcome(+el.dataset.s); },
   'wel-mode': (el) => { const m = el.dataset.m; state.settings.modeSet = true; state.settings.noProg = m === 'libre'; state.settings.level = m === 'debutant' ? 'debutant' : undefined; save(); sheetWelcome(1); },
   'wel-goal': (el) => { state.settings.weekGoal = +el.dataset.n; save(); sheetWelcome(2); },
-  'wel-end': () => { state.settings.onboarded = true; if (!state.settings.modeSet) state.settings.modeSet = true; save(); closeSheet(); render(); if (!state.settings.persoAsked) sheetPerso(true); },
+  'wel-end': () => { state.settings.onboarded = true; if (!state.settings.modeSet) state.settings.modeSet = true; save(); closeSheet(); render(); },
   welcome: () => sheetWelcome(0),
-  'news-close': () => { closeSheet(); if (!state.active && !state.settings.persoAsked && (state.workouts.length || state.settings.onboarded)) setTimeout(() => sheetPerso(true), 300); },
+  'news-close': () => closeSheet(),
 });
 
 // ---------- Menu (dans l'éventail du bouton rond : fan.js) ----------
@@ -1125,8 +1123,6 @@ export function render() {
   }
   // Tout premier lancement : la présentation en 3 étapes.
   if (ui.tab === 'home' && !state.workouts.length && !state.settings.onboarded && !$('sheet').firstElementChild) sheetWelcome(0);
-  // v87 : choix du personnage, une fois (aussi pour ceux qui avaient déjà l'app).
-  else if (ui.tab === 'home' && !state.active && !state.settings.persoAsked && (state.workouts.length || state.settings.onboarded) && !$('sheet').firstElementChild) sheetPerso(true);
 }
 
 // Bouton « maintiens pour confirmer » (v65, vidéo « Pool button ») : la bille traverse le bouton en 0,9 s ;
@@ -1233,9 +1229,9 @@ try {
   }
 } catch (e) { console.error('v79', e); }
 if (state.active) { ui.tab = 'workout'; keepAwake(); }
-// Animation de démarrage (intro.js) : seulement à un vrai démarrage, jamais en pleine séance ni juste après une mise à jour.
+// Animation de démarrage (flammes.js, avec l'hexagone du rang) : seulement à un vrai démarrage, jamais en pleine séance ni juste après une mise à jour.
 try {
-  if (!state.active && !/[?&]maj=/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) { if (persoNow()) playPerso(persoNow(), false); else intro(rankInfo().rank.letter); }
+  if (!state.active && !/[?&]maj=/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const k = rankInfo().rank; intro({ emblem: medaille(k.letter), name: 'Rang ' + k.letter }); }
 } catch (e) { console.error('intro', e); }
 initSound();
 render();

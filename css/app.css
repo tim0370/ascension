@@ -1589,25 +1589,18 @@ html.light .cid { background: #fff; }
 /* v84 : boutons sous la phrase du coach (douleur, reprise, jour impossible) */
 .mbtns { gap: 8px; margin-top: 4px; justify-content: center; }
 
-/* v87 : personnages (perso.js). L'image a une marge transparente : on l'agrandit dans son cadre. */
-.pimg { display: block; object-fit: contain; }
-.topbar .emb .pimg, .moiemb .pimg { width: 100%; height: 100%; transform: scale(1.32); }
-.topbar .emb:has(.pimg) { width: 54px; height: 54px; align-self: center; }
-.pbig { background: none; border: 0; padding: 0; width: 120px; height: 120px; }
-.pbig .pimg { width: 100%; height: 100%; transform: scale(1.3); }
-.pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pcardp { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; background: var(--surf2, #1A1822); border: 1px solid rgba(255,255,255,.06); border-radius: 20px; padding: 10px 10px 14px; color: inherit; font: inherit; overflow: hidden; cursor: pointer; }
-.pcardp::before { content: ""; position: absolute; inset: -30% -30% auto; height: 70%; background: radial-gradient(closest-side, var(--c), transparent); opacity: .2; pointer-events: none; }
-.pcardp.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c) inset; }
-.pcardp img { width: 100%; max-width: 132px; aspect-ratio: 1; position: relative; }
-.pcardp b { display: block; font: 700 18px/1.1 var(--display, "Barlow Condensed"), sans-serif; text-transform: uppercase; letter-spacing: .5px; position: relative; }
-.pcardp small { display: block; color: var(--mut, rgba(244,244,246,.62)); font-size: 13px; line-height: 1.35; margin-top: 6px; position: relative; }
-.pcardp .ptag { margin-top: 8px; font: 600 12px var(--display, "Barlow Condensed"), sans-serif; letter-spacing: 1.5px; text-transform: uppercase; color: var(--c); position: relative; }
-@media (max-width: 340px) { .pcardp small { font-size: 12px; } }
-
 /* v87 : mode simple (sans programme) */
 .rtrow { gap: 10px; align-items: center; }
 .rtopen { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; min-width: 0; cursor: pointer; }
 .simplecoach { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; margin-top: 4px; background: none; border: 1px solid rgba(255,255,255,.07); border-radius: 18px; color: inherit; font: inherit; cursor: pointer; }
 .simplecoach .sc-masc { width: 40px; height: 40px; flex: none; display: grid; place-items: center; }
 .simplecoach .sc-masc svg { width: 40px; height: 40px; }
+
+/* v90 : nombres à toucher directement en séance */
+.qnums { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.qnum { height: 46px; min-width: 0; padding: 0; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .05); color: var(--soft); font: 700 20px/1 var(--display); cursor: pointer; transition: transform .12s; }
+.qnum:active { transform: scale(.94); }
+.qnum.on { background: var(--violet); border-color: var(--violet); color: #fff; }
+html.light .qnum { background: rgba(20, 18, 40, .05); border-color: rgba(20, 18, 40, .08); }
+html.light .qnum.on { background: var(--violet); color: #fff; }
+.lesttog { margin-left: auto; color: var(--soft); }

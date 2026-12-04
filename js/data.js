@@ -905,6 +905,13 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 90, items: [
+    'L’app s’appelle maintenant Drengr : chez les Vikings, quelqu’un de courageux qui tient parole. Sous l’icône de ton téléphone, l’ancien nom reste pour l’instant, c’est normal. Ne supprime pas l’icône.',
+    'Noter une série : six nombres autour de ton objectif, un toucher et c’est réglé. Les boutons plus et moins restent là.',
+    'Le lest se règle une seule fois : les séries suivantes du même exercice prennent le même.',
+    'Pas envie de te lester ? « Sans lest », à côté des séries, passe l’exercice à 2 grosses séries, d’après ce que tu fais d’habitude sans poids. La fois d’après, ton lest reprend où tu en étais.',
+    'Les personnages sont retirés. Ton hexagone et ta lettre de rang reviennent en haut, sur ton profil et au milieu des flammes au démarrage.',
+  ] },
   { v: 89, items: [
     'Full Body A et B, c’est fini : un seul Full Body, composé chaque semaine pour que tes séances se complètent. La base revient (dips, rowing, pistol, pompes piquées), le reste est choisi selon ce que tu n’as pas fait depuis longtemps.',
     '45 minutes au plus, calculées sur ton vrai rythme. Les deux premiers exercices s’enchaînent avant le repos, et les repos sont plus courts : 2 minutes sur les dips et le pistol, 1 min 30 sur les pompes, le rowing et les fentes.',

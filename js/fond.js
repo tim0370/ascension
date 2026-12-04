@@ -26,7 +26,7 @@ export const FONDS = [
   ['stade', 'Stade', 'La piste d’athlétisme sous les projecteurs'],
   ['salle', 'Salle', 'Ta station de dips sous un projecteur'],
   ['route', 'Course', 'La route au lever du soleil, comme le dimanche'],
-  ['embleme', 'Emblème', 'Le logo d’Ascension en or'],
+  ['embleme', 'Emblème', 'L’hexagone en or'],
   ['flamme', 'Ta flamme', 'Le feu grandit avec tes semaines réussies'],
   ['rang', 'Ton rang', 'Ta lettre en grand, sa couleur change quand tu montes'],
   ['ombre', 'Ton ombre', 'Toi et ton reflet, le défi de la semaine à battre'],

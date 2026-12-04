@@ -1,4 +1,4 @@
-// Strava : la course enregistrée par Strava (GPS en arrière-plan, écran éteint, musique devant) arrive toute seule dans Ascension.
+// Strava : la course enregistrée par Strava (GPS en arrière-plan, écran éteint, musique devant) arrive toute seule dans Drengr.
 // La liaison passe par le programme Cloudflare (ascension-push), qui garde le code secret de Strava et les clés d'accès.
 // Dans le téléphone : seulement settings.strava = { id, on, name, last, at } (id tiré au hasard, jamais de mot de passe).
 import { state, save, fr, dur } from './store.js';
@@ -16,7 +16,7 @@ async function call(path, body) {
   return r.json().catch(() => ({ err: 'json' }));
 }
 
-// Tracé Strava (format « polyline » de Google) → [[lat, lon]…], 600 points au plus, comme la course GPS d'Ascension.
+// Tracé Strava (format « polyline » de Google) → [[lat, lon]…], 600 points au plus, comme la course GPS de Drengr.
 export function decodePoly(str) {
   const out = [];
   let i = 0, lat = 0, lon = 0;
@@ -49,7 +49,7 @@ export function addRun(r) {
     if (r.elev != null && w.elev == null) { w.elev = r.elev; ch = true; }
     return ch ? 'upd' : '';
   }
-  // La même sortie déjà notée dans Ascension (course GPS coupée, ou notée à la main) : Strava la remplace, sans doublon.
+  // La même sortie déjà notée dans Drengr (course GPS coupée, ou notée à la main) : Strava la remplace, sans doublon.
   w = state.workouts.find((x) => isRunW(x) && x.src !== 'strava' && Math.abs(x.start - r.start) < 90 * 60e3);
   const fresh = !w;
   if (!w) { w = { id, title: 'Course', start: r.start }; state.workouts.push(w); }
@@ -106,19 +106,19 @@ function html() {
   let h = '<div class="col" style="gap:6px" id="stravasheet"><span class="label violet">Course</span><h1 class="h1">Strava</h1>';
   if (s && s.on) {
     const n = state.workouts.filter((w) => w.src === 'strava').length;
-    h += '<span class="small" style="color:var(--soft)">Relié' + (s.name ? ' au compte de ' + esc(s.name) : '') + '. Enregistre tes courses avec Strava comme d’habitude : elles arrivent ici toutes seules quand tu ouvres Ascension.</span></div>'
+    h += '<span class="small" style="color:var(--soft)">Relié' + (s.name ? ' au compte de ' + esc(s.name) : '') + '. Enregistre tes courses avec Strava comme d’habitude : elles arrivent ici toutes seules quand tu ouvres Drengr.</span></div>'
       + '<section class="glass card col" style="gap:6px"><span class="h2">' + n + ' course' + (n > 1 ? 's' : '') + ' venue' + (n > 1 ? 's' : '') + ' de Strava</span><span class="small mut">' + (s.at ? 'Dernière vérification : ' + new Date(s.at).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' }) : 'Pas encore vérifié') + '</span></section>'
       + '<span class="small mut">Elles comptent dans ta semaine, ta flamme, ton XP, tes records et tes objectifs, et le coach les lit avec tes séances. Une course notée à la main pour la même sortie est remplacée par celle de Strava.</span>'
       + '<button type="button" class="pill gold-btn wide" data-act="strava-sync">Vérifier maintenant</button>'
       + '<button type="button" class="pill sm glass wide" data-act="strava-unlink" style="color:var(--mut)">Délier Strava</button>';
   } else {
-    h += '<span class="small" style="color:var(--soft)">' + (s && s.lost ? 'La liaison a été coupée (depuis Strava, ou elle a expiré). Relie-le de nouveau : tes courses déjà importées restent là.' : 'Strava garde le GPS même quand l’écran est éteint ou que ta musique est devant. Tu cours avec Strava, et la course arrive toute seule dans Ascension : ta semaine, ta flamme, ton XP, tes records et le coach la comptent.') + '</span></div>'
+    h += '<span class="small" style="color:var(--soft)">' + (s && s.lost ? 'La liaison a été coupée (depuis Strava, ou elle a expiré). Relie-le de nouveau : tes courses déjà importées restent là.' : 'Strava garde le GPS même quand l’écran est éteint ou que ta musique est devant. Tu cours avec Strava, et la course arrive toute seule dans Drengr : ta semaine, ta flamme, ton XP, tes records et le coach la comptent.') + '</span></div>'
       + '<section class="glass card col" style="gap:8px"><span class="label">Comment ça marche</span>'
       + '<span class="small" style="color:var(--soft)">1. Touche le bouton : la page de Strava s’ouvre.</span>'
       + '<span class="small" style="color:var(--soft)">2. Accepte, en laissant cochée la case des activités.</span>'
-      + '<span class="small" style="color:var(--soft)">3. Reviens dans Ascension : c’est relié, tes courses Strava arrivent (même les anciennes).</span></section>'
+      + '<span class="small" style="color:var(--soft)">3. Reviens dans Drengr : c’est relié, tes courses Strava arrivent (même les anciennes).</span></section>'
       + '<button type="button" class="pill gold-btn wide" data-act="strava-link">' + (poll ? 'J’attends Strava…' : 'Relier mon compte Strava') + '</button>'
-      + '<span class="small mut" style="text-align:center">Ascension ne voit que tes activités, jamais ton mot de passe.</span>';
+      + '<span class="small mut" style="text-align:center">Drengr ne voit que tes activités, jamais ton mot de passe.</span>';
   }
   return h;
 }

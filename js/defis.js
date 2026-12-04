@@ -149,7 +149,7 @@ export async function shareImage(title, big, cells, file) {
   x.fillStyle = glow; x.fillRect(0, 0, W, H);
   const gold = x.createLinearGradient(0, 320, 0, 520); gold.addColorStop(0, '#F3DFA8'); gold.addColorStop(1, '#B8913F');
   const t = (s, X, Y, font, color) => { x.font = font; x.fillStyle = color; x.textAlign = 'left'; x.fillText(s, X, Y); };
-  t('ASCENSION', 80, 130, '600 34px "Barlow Condensed", sans-serif', '#B9A8FF');
+  t('DRENGR', 80, 130, '600 34px "Barlow Condensed", sans-serif', '#B9A8FF');
   t(title, 80, 250, '700 76px "Barlow Condensed", sans-serif', '#F4F2F8');
   t(big, 80, 430, '700 140px "Barlow Condensed", sans-serif', gold);
   cells.forEach((cl, i) => {
@@ -175,7 +175,7 @@ Object.assign(ACTIONS, {
     const nm = prenom($('duel-name') && $('duel-name').value);
     state.settings.duelName = ($('duel-name') && $('duel-name').value.trim()) || ''; save();
     const code = k + b + (nm ? '-' + nm : '');
-    const text = 'Défi Ascension : bats mes ' + b + ' ' + unit + '. Dans l’app : Défis, Duels, « J’ai reçu un code », puis entre ' + code;
+    const text = 'Défi Drengr : bats mes ' + b + ' ' + unit + '. Dans l’app : Défis, Duels, « J’ai reçu un code », puis entre ' + code;
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); toast('Code ' + code + ' copié'); } catch (e) { toast('Ton code : ' + code); }
   },

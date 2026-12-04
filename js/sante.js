@@ -97,12 +97,12 @@ export function sheetSante(l2) {
   layer2 = !!l2;
   ensureId();
   const s = S(), d = santeToday();
-  let h = '<div class="col" style="gap:6px" id="santesheet"><span class="label violet">Bilan du matin</span><h1 class="h1">Apple Santé</h1><span class="small" style="color:var(--soft)">Un Raccourci de ton iPhone envoie ta nuit et tes pas à Ascension quand ton mode Sommeil se coupe. Ton bilan du matin est déjà rempli, et le rappel arrive pile à ton réveil.</span></div>';
+  let h = '<div class="col" style="gap:6px" id="santesheet"><span class="label violet">Bilan du matin</span><h1 class="h1">Apple Santé</h1><span class="small" style="color:var(--soft)">Un Raccourci de ton iPhone envoie ta nuit et tes pas à Drengr quand ton mode Sommeil se coupe. Ton bilan du matin est déjà rempli, et le rappel arrive pile à ton réveil.</span></div>';
   h += '<section class="glass card col" style="gap:4px">' + (s.got ? '<span style="font-weight:700;color:var(--vert)">Relié</span><span class="small mut">Dernier envoi reçu ' + esc(when(s.got)) + (d && d.wake ? '. Ce matin : ' + (d.bed ? 'couché à ' + ht(d.bed) + ', ' : '') + 'levé à ' + ht(d.wake) + (d.pas != null ? ', ' + d.pas.toLocaleString('fr-FR') + ' pas hier' : '') : '') + '.</span>' : '<span style="font-weight:700">Pas encore relié</span><span class="small mut">Crée le Raccourci une fois (5 minutes), puis l’automatisation. Ensuite tu n’as plus rien à faire.</span>') + '</section>';
   h += '<span class="label">1. Le Raccourci</span><section class="glass card col" style="gap:12px">' + list(STEPS1, 1) + '<button type="button" class="pill glass wide" data-act="sante-copy">Copier le lien pour l’étape 8</button></section>'
     + '<span class="label">2. L’automatisation</span><section class="glass card col" style="gap:12px">' + list(STEPS2, 1) + '</section>'
     + '<button type="button" class="pill gold-btn wide" data-act="sante-check">J’ai lancé le Raccourci : vérifier</button>'
-    + '<span class="small mut">Sans montre, l’iPhone estime ton sommeil (ton horaire de sommeil et l’utilisation du téléphone) : tu peux toujours corriger les heures dans le bilan. Si un nom d’action est un peu différent sur ton iPhone, prends le plus proche. Ascension ne reçoit que ces trois chiffres.</span>';
+    + '<span class="small mut">Sans montre, l’iPhone estime ton sommeil (ton horaire de sommeil et l’utilisation du téléphone) : tu peux toujours corriger les heures dans le bilan. Si un nom d’action est un peu différent sur ton iPhone, prends le plus proche. Drengr ne reçoit que ces trois chiffres.</span>';
   sheet(h + '<button type="button" class="pill sm glass wide" data-act="' + (l2 ? 'close2' : 'close') + '">' + (l2 ? 'Retour' : 'Fermer') + '</button>', l2 ? 2 : undefined);
 }
 

@@ -93,10 +93,10 @@ export function sheetRoutine(id) {
 
 // ---------- Démarrer ----------
 // Prépare un exercice pour la séance : valeurs de la dernière fois, et un objectif un cran au-dessus.
-function buildExo(name, sets, title) {
+function buildExo(name, sets, title, ref) {
   if (title === 'Full Body') title = ''; // v89 : séance qui change chaque semaine, on compare à la dernière fois de l'exercice
   const last = title && sorted().find((w) => norm(w.title) === norm(title) && w.exercises.some((e) => e.name === name));
-  const prev = last ? last.exercises.find((e) => e.name === name).sets : lastSets(name);
+  const prev = ref || (last ? last.exercises.find((e) => e.name === name).sets : lastSets(name));
   const time = measureOf(name) === 'time';
   const lastEx = last ? last.exercises.find((e) => e.name === name) : (sorted().find((w) => w.exercises.some((e) => e.name === name)) || { exercises: [] }).exercises.find((e) => e.name === name);
   const feel = lastEx && lastEx.feel; // 'f' facile, 'b' bien, 'd' très dur
@@ -124,7 +124,7 @@ export function startWorkout(id, opts) {
   const routine = routines().find((r) => r.id === id);
   const a = { title: routine ? routine.title : 'Séance libre', label: routine ? routine.label : 'Séance libre', routineId: routine ? routine.id : null, start: Date.now(), view: 'list', idx: 0, setIdx: 0, exercises: [], rest: null };
   if (routine) {
-    a.exercises = routine.exercises.map((e, i) => buildExo(e.name, o.express ? e.sets.slice(0, i < 4 ? 2 : 1) : e.sets, routine.title));
+    a.exercises = routine.exercises.map((e, i) => buildExo(e.name, o.express ? e.sets.slice(0, i < 4 ? 2 : 1) : e.sets, routine.title, lestRef(e)));
     if (o.express) { a.express = true; a.label += ' · express'; }
     if (state.settings.warm) a.warm = { i: 0, end: Date.now() + WARMUP[0].secs * 1000 };
   }
@@ -161,10 +161,53 @@ function stepify(ex, pe) {
   else if (/^Tu passes 12/.test(ex.coach || '')) ex.coach = '';
 }
 
+// v90 : il fait parfois une séance sans lest (2 grosses séries). Elle ne doit pas servir de repère à la séance lestée suivante :
+// on reprend la dernière séance faite au lest prévu (60 jours au plus).
+function setsWith(name, ok, days) {
+  for (const w of sorted()) {
+    if (days && Date.now() - w.start > days * 864e5) return null;
+    if (w.quick) continue;
+    const e = w.exercises.find((x) => x.name === name), S = e ? e.sets.filter((x) => x.done !== false && !x.drop && (x.r || x.t)) : [];
+    if (S.length && S.every(ok)) return S;
+  }
+  return null;
+}
+const lestRef = (pe) => {
+  const W = pe.sets[0] && pe.sets[0].w;
+  if (!W) return null;
+  if (pe.step) return setsWith(pe.name, (x) => (x.w || 0) >= W - 0.01, 60);
+  const l = lastSets(pe.name); // routine : seulement si la dernière fois était sans lest
+  return l && l.every((x) => !x.w) ? setsWith(pe.name, (x) => x.w > 0, 60) : null;
+};
+
+// Sans lest aujourd'hui : 2 grosses séries, d'après la dernière fois sans lest (sinon une estimation d'après le lest).
+function noLest(ex) {
+  const left = ex.sets.filter((x) => !x.done), done = ex.sets.filter((x) => x.done);
+  if (!left.length) return;
+  ex.avec = { sets: left.map((x) => Object.assign({}, x)), goals: (ex.goals || []).slice(), ghost: ex.ghost, prev: ex.prev, coach: ex.coach, lo: ex.lo, hi: ex.hi, ready: ex.ready, n: done.length };
+  const ref = setsWith(ex.name, (x) => !x.w && x.r, 0), g = ex.ghost && ex.ghost[0];
+  const w = Math.max(...left.map((x) => x.w || 0)), r0 = (g && g.w >= w ? g.r : left[0].r) || 8;
+  const est = Math.max(r0, Math.round(30 * ((1 + r0 / 30) * (70 + w) / 70 - 1)));
+  const n = Math.max(done.length ? 1 : 2, Math.min(left.length, 2 - done.length)), old = (k) => (ref[k] || ref[ref.length - 1]).r, at = (k) => (ref ? Math.max(old(k), est) : est); // une vieille séance sans lest peut être dépassée
+  const big = Array.from({ length: n }, (_, k) => ({ r: at(k), w: 0, t: 0, done: false }));
+  ex.sets = done.concat(big);
+  ex.goals = done.map((x, i) => ex.avec.goals[i] || null).concat(big.map((x, k) => ({ r: x.r + (ref && x.r === old(k) ? 1 : 0) })));
+  ex.ghost = ref ? done.map((x) => ({ r: x.r || 0, w: x.w || 0, t: 0 })).concat(big.map((x, k) => ({ r: old(k), w: 0, t: 0 }))) : null;
+  ex.prev = ref ? ref.map((x) => setText(x, ex.name)).join(', ') + ' sans lest' : '';
+  ex.coach = ''; ex.lo = 0; ex.hi = 0; ex.ready = false;
+}
+function reLest(ex) {
+  const o = ex.avec; if (!o) return;
+  const done = ex.sets.filter((x) => x.done);
+  ex.sets = done.concat(o.sets.slice(Math.max(0, done.length - o.n)));
+  for (const k of ['goals', 'ghost', 'prev', 'coach', 'lo', 'hi', 'ready']) ex[k] = o[k];
+  delete ex.avec;
+}
+
 // Démarre une séance préparée par le programme guidé (programme.js).
 export function startPlan(p) {
   const a = { title: p.title, label: p.label, routineId: null, start: Date.now(), view: 'list', idx: 0, setIdx: 0, rest: null, prog: p.prog,
-    exercises: p.exercises.map((e) => Object.assign(buildExo(e.name, e.sets, p.title), e.bloc ? { bloc: e.bloc } : {}, e.alt ? { alt: e.alt } : {}, e.ss ? { ss: true } : {})) };
+    exercises: p.exercises.map((e) => Object.assign(buildExo(e.name, e.sets, p.title, lestRef(e)), e.bloc ? { bloc: e.bloc } : {}, e.alt ? { alt: e.alt } : {}, e.ss ? { ss: true } : {})) };
   if (!p.test) p.exercises.forEach((pe, i) => { if (pe.step) stepify(a.exercises[i], pe); });
   // Re-test : au poids du corps, et sans objectif affiché (c'est ton max du jour).
   if (p.test) { a.test = true; for (const e of a.exercises) { for (const x of e.sets) x.w = 0; e.goals = e.goals.map(() => null); } }
@@ -268,6 +311,15 @@ function exStrip(a) {
   setTimeout(() => { const st = document.querySelector('.exstrip'), c = st && st.querySelector('.cur'); if (c) st.scrollLeft = c.offsetLeft - st.clientWidth / 2 + c.clientWidth / 2; }, 0);
   return '<div class="exstrip" role="navigation" aria-label="Exercices de la séance">' + h + '</div>';
 }
+// v90 : les nombres proches, à toucher directement. La rangée ne bouge pas quand on choisit (repère gardé par série).
+function quickNums(a, ex, s, f, time) {
+  const key = a.start + '|' + a.idx + '|' + a.setIdx + '|' + ex.name + '|' + (ex.avec ? 1 : 0), g = ex.goals && ex.goals[a.setIdx];
+  if (!ui.qn || ui.qn.key !== key) ui.qn = { key, c: (g && g[f]) || s[f] || (time ? 30 : 10) };
+  const st = time ? 5 : 1, from = Math.max(st, (time ? Math.round(ui.qn.c / 5) * 5 : ui.qn.c) - 3 * st);
+  return '<div class="qnums" role="group" aria-label="' + (time ? 'Secondes' : 'Répétitions') + '">' + [0, 1, 2, 3, 4, 5].map((k) => { const v = from + k * st; return '<button type="button" class="qnum' + (v === s[f] ? ' on' : '') + '" data-act="qnum" data-f="' + f + '" data-v="' + v + '" aria-pressed="' + (v === s[f]) + '">' + v + '</button>'; }).join('') + '</div>';
+}
+// Changer le lest d'une série le change aussi sur les suivantes qui avaient le même.
+function setW(ex, i, v) { const old = ex.sets[i].w || 0; ex.sets.forEach((x, k) => { if (k === i || (k > i && !x.done && !x.drop && (x.w || 0) === old)) x.w = v; }); }
 function viewFocus(a) {
   const ex = a.exercises[a.idx];
   const n = a.exercises.length;
@@ -282,14 +334,20 @@ function viewFocus(a) {
   h += exStrip(a);
   h += feelCard(a);
   h += '<div class="row" style="align-items:flex-start;gap:12px"><div class="col grow" style="gap:4px"><span class="label violet">Exercice ' + (a.idx + 1) + ' sur ' + n + '</span><h1 class="h1" style="font-size:30px">' + esc(exoName(ex.name)) + '</h1>'
-    + '<span class="small mut">' + (ex.prev ? 'Dernière fois : ' + esc(ex.prev) : 'Première fois sur cet exercice') + (ex.step && !ex.max ? '<span style="color:var(--soft)"> · vise ' + ex.lo + ' à ' + ex.hi + (time ? ' s' : '') + '</span>' : '') + '</span>'
-    + (ex.how ? '<span class="small" style="color:var(--violet-soft)">' + esc(ex.how) + '</span>' : '')
+    + '<span class="small mut">' + (ex.prev ? 'Dernière fois : ' + esc(ex.prev) : 'Première fois sur cet exercice') + (ex.step && !ex.max && ex.hi ? '<span style="color:var(--soft)"> · vise ' + ex.lo + ' à ' + ex.hi + (time ? ' s' : '') + '</span>' : '') + '</span>'
+    + (ex.how && !ex.avec ? '<span class="small" style="color:var(--violet-soft)">' + esc(ex.how) + '</span>' : '')
     + (ex.coach && !(ex.ready && !ex.sets.some((x) => x.done)) ? '<span class="coach">' + ICON.bolt + esc(ex.coach) + '</span>' : '')
     + (ex.ready && !ex.sets.some((x) => x.done) && STEPS[ex.step] ? '<button type="button" class="tool" data-act="ex-stepup" data-i="' + a.idx + '" style="align-self:flex-start;margin-top:4px;color:var(--violet-soft);border-color:var(--violet)">Passer à l’étape suivante</button>' : '')
     + (ex.note ? '<span class="small" style="color:var(--gold)">Note : ' + esc(ex.note) + '</span>' : '')
     + '</div>'
     + '<button type="button" class="figbtn" data-act="exo" data-name="' + esc(ex.name) + '" aria-label="Voir comment faire">' + figure(ex.name) + '</button></div>';
-  h += '<div class="chips">' + ex.sets.map((x, k) => '<button type="button" class="chip' + (x.done ? ' done' : '') + (k === a.setIdx ? ' sel' : '') + (x.pr ? ' pr' : '') + '" data-act="sel-set" data-i="' + k + '" aria-label="Série ' + (k + 1) + '">' + chipLabel(ex.name, x) + '</button>').join('') + '</div>';
+  // v90 : « Sans lest aujourd'hui », à côté des séries (dans la carte, il était caché sous « Valider »).
+  let lestBtn = '';
+  if (!time && s && !s.done && !isBand(ex.name) && /(Dip|Push ?Up|Squat|Pull ?Up|Chin ?Up)/i.test(ex.name) && !/(Dumbbell|Barbell|Machine|Cable|Goblet)/.test(ex.name)) {
+    if (ex.avec) lestBtn = '<button type="button" class="tool lesttog" data-act="relest">Remettre le lest</button>';
+    else if (ex.sets.some((x) => !x.done && x.w > 0)) lestBtn = '<button type="button" class="tool lesttog" data-act="nolest" aria-label="Sans lest aujourd’hui">Sans lest</button>';
+  }
+  h += '<div class="chips">' + ex.sets.map((x, k) => '<button type="button" class="chip' + (x.done ? ' done' : '') + (k === a.setIdx ? ' sel' : '') + (x.pr ? ' pr' : '') + '" data-act="sel-set" data-i="' + k + '" aria-label="Série ' + (k + 1) + '">' + chipLabel(ex.name, x) + '</button>').join('') + lestBtn + '</div>';
   if (s) {
     const f = time ? 't' : 'r';
     const step = time ? 5 : 1;
@@ -297,11 +355,11 @@ function viewFocus(a) {
     const g = a.prog && !a.test ? ghostOf(ex, a.setIdx) : null;
     const ghostLine = g ? '<div class="ghost' + (s.done && s.gh !== undefined ? (s.gh > 0 ? ' win' : s.gh < 0 ? ' lose' : '') : '') + '"><span class="ghost-ico" aria-hidden="true"></span><span>Fantôme : <b>' + (time ? g.t + ' s' : g.r + ' rép.') + (g.w ? ' à ' + fr(g.w, 1) + ' kg' : '') + '</b></span>'
       + (s.done && s.gh !== undefined ? '<span class="ghost-res">' + (s.gh > 0 ? 'battu' : s.gh < 0 ? 'devant toi' : 'égalité') + '</span>' : '') + '</div>' : '';
-    h += '<section class="glass card hud col" style="border-radius:32px;padding:24px 18px;gap:18px;align-items:stretch">'
+    h += '<section class="glass card hud col" style="border-radius:32px;padding:18px;gap:13px;align-items:stretch">'
       + '<div class="row between" style="padding:0 6px"><span class="label">Série ' + (a.setIdx + 1) + ' sur ' + ex.sets.length + '</span>' + (goalText ? '<span class="gold-text small" style="font-weight:600">' + goalText + '</span>' : '') + '</div>' + ghostLine
       + '<div class="row" style="gap:10px"><button type="button" class="stepbtn" data-act="step" data-f="' + f + '" data-d="-' + step + '" aria-label="Moins">' + ICON.minus + '</button>'
       + '<div class="col grow" style="align-items:center;gap:0"><input class="bignum" inputmode="numeric" data-f="' + f + '" data-i="' + a.setIdx + '" value="' + (s[f] || 0) + '" aria-label="' + (time ? 'Secondes' : 'Répétitions') + '"><span class="small mut">' + (time ? 'secondes' : 'répétitions') + '</span></div>'
-      + '<button type="button" class="stepbtn" data-act="step" data-f="' + f + '" data-d="' + step + '" aria-label="Plus">' + ICON.plus + '</button></div>';
+      + '<button type="button" class="stepbtn" data-act="step" data-f="' + f + '" data-d="' + step + '" aria-label="Plus">' + ICON.plus + '</button></div>' + (s.done ? '' : quickNums(a, ex, s, f, time));
     if (lest) {
       h += '<div class="hair"></div><div class="row" style="gap:10px"><button type="button" class="stepbtn sm" data-act="step" data-f="w" data-d="-1" aria-label="Moins de lest">' + ICON.minus + '</button>'
         + '<div class="col grow" style="align-items:center;gap:0"><input class="midnum" inputmode="decimal" data-f="w" data-i="' + a.setIdx + '" value="' + (s.w ? fr(s.w, 1) : 0) + '" aria-label="Lest en kilos"><span class="small mut">kg de lest</span></div>'
@@ -773,7 +831,7 @@ async function shareImage(w) {
   let sets = 0, reps = 0;
   for (const e of w.exercises) for (const s of e.sets) { sets += 1; reps += s.r || 0; }
   const r = routines().find((x) => norm(x.title) === norm(w.title));
-  text('ASCENSION', 80, 130, '600 34px "Barlow Condensed", sans-serif', '#B9A8F5');
+  text('DRENGR', 80, 130, '600 34px "Barlow Condensed", sans-serif', '#B9A8F5');
   text(dateFr(w.start, true), W - 80, 130, '500 34px Barlow, sans-serif', '#A29DB0', 'right');
   text(r ? r.label : clean(w.title), 80, 260, '700 84px "Barlow Condensed", sans-serif', '#F4F2F8');
   text('+' + xpOf(w) + ' XP', 80, 400, '700 120px "Barlow Condensed", sans-serif', gold);
@@ -1014,7 +1072,7 @@ export function onInput(t) {
     } else s[t.dataset.ef] = toNum(t.value);
     return true;
   }
-  if (t.dataset.f && state.active && curExo()) { curExo().sets[+t.dataset.i][t.dataset.f] = toNum(t.value); save(); return true; }
+  if (t.dataset.f && state.active && curExo()) { const ex = curExo(), i = +t.dataset.i, v = toNum(t.value); if (t.dataset.f === 'w') setW(ex, i, v); else ex.sets[i][t.dataset.f] = v; save(); return true; }
   return false;
 }
 
@@ -1038,7 +1096,10 @@ Object.assign(ACTIONS, {
   goto: (el) => { const a = state.active; a.idx = +el.dataset.i; a.view = 'focus'; a.setIdx = firstTodo(a.exercises[a.idx]); save(); closeSheet(); ui.enter = true; render(); top(); },
   list: () => { state.active.view = 'list'; save(); ui.enter = true; render(); top(); },
   'sel-set': (el) => { state.active.setIdx = +el.dataset.i; save(); render(); },
-  step: (el) => { const s = curSet(), f = el.dataset.f; s[f] = Math.max(0, Math.round(((s[f] || 0) + (+el.dataset.d)) * 10) / 10); save(); render(); },
+  step: (el) => { const s = curSet(), f = el.dataset.f, v = Math.max(0, Math.round(((s[f] || 0) + (+el.dataset.d)) * 10) / 10); if (f === 'w') setW(curExo(), state.active.setIdx, v); else s[f] = v; save(); render(); },
+  qnum: (el) => { const s = curSet(); if (!s || s.done) return; s[el.dataset.f] = +el.dataset.v; buzz(8); save(); render(); },
+  nolest: () => { const ex = curExo(); noLest(ex); state.active.setIdx = firstTodo(ex); save(); render(); toast('Sans lest : 2 grosses séries'); },
+  relest: () => { const ex = curExo(); reLest(ex); state.active.setIdx = firstTodo(ex); save(); render(); toast('Lest remis'); },
   'feel-ex': (el) => {
     const a = state.active; if (!a || a.feelAsk == null) return;
     const ex = a.exercises[a.feelAsk]; if (ex) ex.feel = el.dataset.v;
@@ -1133,7 +1194,7 @@ Object.assign(ACTIONS, {
     const a = state.active, i = +el.dataset.i, ex = a.exercises[i];
     if (!ex || !ex.step || !stepUp(ex.step)) return;
     const pe = stepEntry(ex.step, ex.sets.length), done = ex.sets.filter((x) => x.done);
-    const nw = buildExo(pe.name, pe.sets, a.title);
+    const nw = buildExo(pe.name, pe.sets, a.title, lestRef(pe));
     Object.assign(nw, ex.bloc ? { bloc: ex.bloc } : {}, ex.ss ? { ss: true } : {});
     stepify(nw, Object.assign({}, pe, { ready: false, stall: false }));
     if (ex.rest) nw.rest = ex.rest;

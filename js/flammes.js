@@ -207,7 +207,7 @@ export function intro(opts = {}) {
 
   // Titre et nom du personnage.
   const ty = cy + S / 2 + 40;
-  const titre = document.createElement('div'); titre.className = 'ititre'; titre.textContent = 'Ascension';
+  const titre = document.createElement('div'); titre.className = 'ititre'; titre.textContent = 'Drengr';
   titre.style.top = ty + 'px'; box.appendChild(titre);
   titre.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 1900, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
   const perso = document.createElement('div'); perso.className = 'iperso'; perso.textContent = opts.name || '';
@@ -242,4 +242,19 @@ export function intro(opts = {}) {
   const skip = document.createElement('div'); skip.className = 'iskip'; skip.textContent = 'Toucher pour passer';
   box.appendChild(skip);
   setTimeout(() => { skip.style.opacity = 1; }, 700);
+}
+
+// v90 : la médaille du rang (hexagone et lettre), dessinée dans le téléphone à la taille attendue par l'animation.
+export function medaille(letter) {
+  const n = 560, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d'), R = n * .335, m = n / 2;
+  const or = g.createLinearGradient(0, m - R, 0, m + R); or.addColorStop(0, '#FFF0C4'); or.addColorStop(.5, '#E2C27A'); or.addColorStop(1, '#A8803C');
+  const fond = g.createRadialGradient(m, m - R * .4, 0, m, m, R * 1.1); fond.addColorStop(0, '#3A2A72'); fond.addColorStop(1, '#120C24');
+  g.beginPath(); g.arc(m, m, R, 0, 7); g.fillStyle = fond; g.fill(); g.lineWidth = 7; g.strokeStyle = or; g.stroke();
+  g.beginPath();
+  for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * k - Math.PI / 2; g.lineTo(m + Math.cos(a) * R * .76, m + Math.sin(a) * R * .76); }
+  g.closePath(); g.lineWidth = 10; g.lineJoin = 'round'; g.stroke();
+  g.fillStyle = or; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '800 ' + Math.round(R * .98) + 'px "Barlow Condensed", "Arial Narrow", sans-serif';
+  const b = g.measureText(letter); g.fillText(letter, m, m + (b.actualBoundingBoxAscent - b.actualBoundingBoxDescent) / 2);
+  return c.toDataURL('image/png');
 }
