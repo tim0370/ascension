@@ -20,7 +20,8 @@ const CSS = '#intro{position:fixed;inset:0;z-index:9999;background:#0D0520;curso
   + '#intro .ititre{position:absolute;left:0;right:0;text-align:center;font:800 58px/1 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-2.4px;color:#FFF6E3}'
   + '#intro .irang{position:absolute;left:0;right:0;text-align:center;font:600 18px/1 "Bricolage Grotesque",system-ui,sans-serif;color:#FFD271}'
   + '#intro .iskip{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;color:rgba(255,255,255,.35)}'
-  + '#intro.out{transition:opacity .45s ease;opacity:0}#intro.fast{transition-duration:.2s}';
+  + '#intro.vide>*{transition:opacity .28s ease;opacity:0!important}#intro.out{transition:opacity .35s ease;opacity:0}#intro.fast.vide>*{transition-duration:.14s}#intro.fast.out{transition-duration:.2s}'
+  + 'html.demarre body>*:not(#intro){opacity:0!important}';
 
 const f = (n) => n.toFixed(1);
 // Le trait : large au milieu, en pointe aux deux bouts (repère de la coupe, centré en 0,0)
@@ -54,30 +55,48 @@ export function intro(opts = {}) {
   const old = document.getElementById('intro'); if (old) old.remove();
   const box = document.createElement('div'); box.id = 'intro'; box.setAttribute('aria-hidden', 'true');
   const st = document.createElement('style'); st.textContent = CSS; box.appendChild(st);
+  document.documentElement.classList.add('demarre'); // l'app reste cachée dessous jusqu'à la fin
   document.body.appendChild(box);
 
-  let done = false, raf = 0;
+  let done = false, raf = 0, arme = false, pret = false;
   const timers = [];
   const finish = (fast) => {
     if (done) return; done = true;
     timers.forEach(clearTimeout);
     if (fast) box.classList.add('fast');
-    box.classList.add('out');
-    setTimeout(() => { cancelAnimationFrame(raf); box.remove(); libre(); enCours = null; setTimeout(() => TOUCHERS.forEach((t) => window.removeEventListener(t, bouclier, true)), fast ? 250 : 100); }, fast ? 240 : 500);
+    // D'abord l'image s'éteint sur le fond uni, ensuite seulement l'app apparaît : jamais les deux images mélangées.
+    box.classList.add('vide');
+    setTimeout(() => {
+      cancelAnimationFrame(raf);
+      document.documentElement.classList.remove('demarre');
+      requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('out')));
+      setTimeout(() => { box.remove(); libre(); enCours = null; setTimeout(() => TOUCHERS.forEach((t) => window.removeEventListener(t, bouclier, true)), fast ? 250 : 100); }, fast ? 260 : 420);
+    }, fast ? 150 : 300);
   };
   // Rien ne passe au travers : tant que l'animation est là (et un court instant après), l'app dessous ne reçoit aucun toucher.
+  // Un doigt posé avant que « Toucher pour passer » soit écrit ne compte pas (v96 : celui qui ouvre l'app coupait l'animation).
   // On ferme quand le doigt se lève, pas quand il se pose : sinon la fin du toucher arrivait sur le bouton du dessous.
-  const bouclier = (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); if (e.type === 'pointerup' || e.type === 'click') finish(true); };
+  const bouclier = (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); if (e.type === 'pointerdown') arme = pret; else if (e.type === 'pointerup' && arme) finish(true); };
   TOUCHERS.forEach((t) => window.addEventListener(t, bouclier, { capture: true, passive: false }));
 
   // Les images d'abord (gardées dans le téléphone). Si elles n'arrivent pas, l'app s'ouvre sans animation.
   const couche = (n) => { const i = new Image(); i.src = IMG + n; i.alt = ''; return i; };
   const ciel = couche('ciel.webp'), nuages = couche('nuages.webp'), collines = couche('collines.webp');
-  const garde = opts.stay ? 0 : setTimeout(() => finish(true), 1800);
-  Promise.all([ciel, nuages, collines].map((i) => i.decode())).then(() => { clearTimeout(garde); if (!done) joue(); }).catch(() => { clearTimeout(garde); finish(true); });
+  const garde = opts.stay ? 0 : setTimeout(() => finish(true), 4000);
+  Promise.all([ciel, nuages, collines].map((i) => i.decode())).then(calme).then(() => { clearTimeout(garde); if (!done) joue(); }).catch(() => { clearTimeout(garde); finish(true); });
+
+  // On part quand le téléphone a fini de préparer l'app : 3 images de suite sans à-coup, ou 900 ms au plus.
+  function calme() {
+    return new Promise((ok) => {
+      const t0 = performance.now(); let av = t0, n = 0;
+      const pas = () => { const t = performance.now(); n = t - av < 40 ? n + 1 : 0; av = t; if (n >= 3 || t - t0 > 900) ok(); else requestAnimationFrame(pas); };
+      requestAnimationFrame(pas); setTimeout(ok, 1200);
+    });
+  }
 
   function joue() {
-    const W = innerWidth, H = innerHeight, k = Math.max(W / 1000, H / 1960);
+    // Sur l'iPhone, la hauteur donnée juste au lancement est parfois trop petite : on prend celle de l'écran.
+    const W = innerWidth, H = navigator.standalone === true && innerWidth < innerHeight ? Math.max(innerHeight, screen.height) : innerHeight, k = Math.max(W / 1000, H / 1960);
     const X0 = W / 2 - 512 * k, Y0 = Math.min(0, Math.max(H - 2000 * k, H * .43 - (900 + SY) * k)); // le soleil un peu au-dessus du milieu
     const sc = document.createElement('div'); sc.className = 'sc'; sc.style.transform = 'translate(' + X0 + 'px,' + Y0 + 'px) scale(' + k + ')';
     const monde = document.createElement('div'); monde.className = 'voile'; // tout ce qui tremble au moment du coup
@@ -99,7 +118,7 @@ export function intro(opts = {}) {
     an(monde, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); // part exactement du fond de l'app, sans saut
     an(nuit, [{ opacity: .94 }, { opacity: 0 }], { duration: 760, easing: 'ease-out' });
     an(q('.sol'), [{ transform: 'translateY(150px)' }, { transform: 'none' }], { duration: 780, easing: 'cubic-bezier(.2,.7,.25,1)' });
-    an(nuages, [{ transform: 'translateX(-26px)' }, { transform: 'none' }], { duration: FIN, easing: 'cubic-bezier(.3,.5,.4,1)' });
+    const film = an(nuages, [{ transform: 'translateX(-26px)' }, { transform: 'none' }], { duration: FIN, easing: 'cubic-bezier(.3,.5,.4,1)' });
 
     // 2. La lame passe (90 ms), tout devient sombre et se fige.
     const fil = q('#ifil');
@@ -133,9 +152,8 @@ export function intro(opts = {}) {
       const sens = Math.random() < .5 ? -1 : 1, a = sens * R * (.15 + Math.random() * .95) * k, v = (160 + Math.random() * 520) * k * sens, n = (Math.random() < .5 ? -1 : 1) * (60 + Math.random() * 420) * k;
       parts.push({ x: ox + a * c, y: oy + a * s, vx: v * c - n * s, vy: v * s + n * c, vie: 500 + Math.random() * 900, r: (2 + Math.random() * 6) * k * 1.3, c: Math.random() < .5 ? '#FFFFFF' : '#FFD27A' });
     }
-    const d0 = performance.now();
     const image = () => {
-      const t = (box._t ?? performance.now() - d0) - COUP;
+      const t = (box._t ?? (film.currentTime || 0)) - COUP;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
       if (t > 0) for (const p of parts) {
         if (t > p.vie) continue;
@@ -146,6 +164,8 @@ export function intro(opts = {}) {
       if (t < 1500 || box._t !== undefined) raf = requestAnimationFrame(image);
     };
     raf = requestAnimationFrame(image);
-    if (!opts.stay) timers.push(setTimeout(() => finish(false), FIN));
+    timers.push(setTimeout(() => { pret = true; }, 700));
+    // La fin suit l'animation elle-même, pas une montre à côté : si le téléphone rame, rien n'est coupé.
+    if (!opts.stay) { film.finished.then(() => finish(false)).catch(() => {}); timers.push(setTimeout(() => finish(false), FIN + 3000)); }
   }
 }

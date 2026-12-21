@@ -12,7 +12,18 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/drengr-180.png">
 <link rel="icon" href="icons/drengr-180.png">
-<style>html, body { background: #0D0520; margin: 0; } .splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #FFF6E3; font: 800 20px/1 'Bricolage Grotesque', system-ui, sans-serif; opacity: 0; animation: spl 1.2s ease-in-out 1.2s infinite alternate; } body:has(.splash) #fab, body:has(.splash) #hero, body:has(.splash) #soir { display: none; } .splash svg { width: 56px; height: 56px; } @keyframes spl { from { opacity: .55; } to { opacity: 1; } }</style>
+<style>html, body { background: #0D0520; margin: 0; } .splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #FFF6E3; font: 800 20px/1 'Bricolage Grotesque', system-ui, sans-serif; opacity: 0; animation: spl 1.2s ease-in-out 1.2s infinite alternate; } body:has(.splash) #fab, body:has(.splash) #hero, body:has(.splash) #soir { display: none; } .splash svg { width: 56px; height: 56px; } @keyframes spl { from { opacity: .55; } to { opacity: 1; } } html.demarre body > *:not(#intro) { opacity: 0 !important; }</style>
+<script>
+// v96 : tant que l'animation de démarrage n'est pas finie, tout le reste est caché (un fond uni, rien d'autre).
+// Le contrôle toutes les 200 ms rend l'écran même si l'animation n'est jamais partie (mode séance, vieux fichier en cache, erreur).
+if (!/[?&]maj=/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.documentElement.classList.add('demarre');
+  var garde = setInterval(function () {
+    if (!document.body || document.querySelector('.splash') || document.getElementById('intro') || !document.getElementById('app')) return;
+    clearInterval(garde); document.documentElement.classList.remove('demarre');
+  }, 200);
+}
+</script>
 <link rel="preload" as="font" type="font/woff2" href="fonts/bricolage.woff2" crossorigin><link rel="preload" as="image" href="img/demarrage/ciel.webp"><link rel="preload" as="image" href="img/demarrage/nuages.webp"><link rel="preload" as="image" href="img/demarrage/collines.webp">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -57,6 +68,7 @@
     if (window.__ascOk || (main && main.children.length && !main.querySelector('.splash') && !errs.length)) return;
     var app = document.createElement('div');
     app.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#0D0520;overflow:auto;padding-top:env(safe-area-inset-top)';
+    document.documentElement.classList.remove('demarre');
     document.body.appendChild(app);
     app.innerHTML = '<section style="margin:40px 16px;padding:20px;border-radius:20px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#F4F2FB;font:15px/1.45 -apple-system,system-ui,sans-serif">'
       + '<div style="font-weight:700;font-size:19px;margin-bottom:6px">L’app n’a pas démarré</div>'
