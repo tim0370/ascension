@@ -13,10 +13,10 @@ import { beep, wakeAudio } from './sound.js';
 import { bodyLog } from './stats.js';
 import { season, TIER_XP, TIERS } from './saison.js';
 import {
-  state, save, exoName, lastSets, kindOf, sorted, xpOf, totalXp, levelInfo, countPrs, isRecord,
+  state, save, exoName, lastSets, kindOf, sorted, xpOf, totalXp, levelInfo, countPrs, isRecord, bestBefore,
   fr, dur, clock, dateFr, setText, isBand, exoHistory, routines, measureOf, lestOf, restOf, setPref, prefOf,
 } from './store.js';
-import { hint, buzz, $, esc, norm, clean, plural, toNum, ui, ACTIONS, ICON, checkDark, toast, sheet, closeSheet, closeSheet2, closeBtn, burst, setsSummary, chartSvg, xpFly, levelUp as levelUp_ } from './ui.js';
+import { hint, buzz, $, esc, norm, clean, plural, toNum, ui, ACTIONS, ICON, checkDark, toast, sheet, closeSheet, closeSheet2, closeBtn, burst, recordFx, setsSummary, chartSvg, xpFly, levelUp as levelUp_ } from './ui.js';
 import { render, sheetDetail } from './app.js';
 
 const curExo = () => state.active && state.active.exercises[state.active.idx];
@@ -1118,6 +1118,7 @@ Object.assign(ACTIONS, {
     s.done = true;
     const amt = (x) => x.r || x.t || 0;
     const record = isRecord(ex.name, s) && !ex.sets.some((x) => x !== s && x.done && (x.w || 0) >= (s.w || 0) && amt(x) >= amt(s));
+    const old = record && bestBefore(ex.name, s, ex.sets.filter((x) => x !== s && x.done && amt(x)));
     if (record) s.pr = true;
     const gh = a.prog && !a.test ? ghostOf(ex, a.setIdx) : null;
     if (gh) s.gh = duel(s, gh); else delete s.gh;
@@ -1137,7 +1138,11 @@ Object.assign(ACTIONS, {
       if (ni >= 0) { a.idx = ni; a.setIdx = firstTodo(a.exercises[ni]); ui.enter = true; toast(beat ? 'Objectif atteint, exercice suivant' : 'Exercice terminé'); top(); }
       else { a.view = 'list'; ui.enter = true; toast('Toutes les séries sont faites'); top(); }
     }
-    if (record) { toast('Record battu', true); burst(); speak('Record battu. Bravo.'); }
+    if (record) {
+      const kg = old ? Math.round(((s.w || 0) - (old.w || 0)) * 10) / 10 : 0, more = old ? amt(s) - amt(old) : 0;
+      recordFx({ name: exoName(ex.name), now: setText(s, ex.name), old: old && setText(old, ex.name), gain: more > 0 && kg <= 0 ? '+' + more + (time ? ' s' : more > 1 ? ' répétitions' : ' répétition') : kg > 0 ? '+' + String(kg).replace('.', ',') + ' kg' : '' });
+      speak('Record battu. Bravo.');
+    }
     else if (beat) speak('Objectif atteint.');
     else if (gh && s.gh > 0) toast('Fantôme battu');
     const doneIdx = ex.sets.indexOf(s), exIdx = a.exercises.indexOf(ex);

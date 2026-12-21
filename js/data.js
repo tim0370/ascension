@@ -34,6 +34,7 @@ export const EXOS = {
   'Dumbbell Fly': { fr: 'Écarté couché haltères', kind: 'weight', g: 'pecs' },
   // Épaules
   'Pike Pushup': { fr: 'Pike push-up', kind: 'reps', g: 'epaules' },
+  'Easy Pike Push Up': { fr: 'Pike push-up facile', kind: 'reps', g: 'epaules' },
   'Elevated Pike Push Up': { fr: 'Pike push-up pieds surélevés', kind: 'reps', g: 'epaules' },
   'Wall Walk': { fr: 'Montée au mur', kind: 'reps', g: 'epaules' },
   'Handstand Hold': { fr: 'Équilibre sur les mains', kind: 'time', g: 'epaules' },
@@ -271,6 +272,7 @@ export const AKA = {
   'Bench Press (Dumbbell)': ['Développé couché (haltère)', 'Développé couché haltère', 'Dumbbell Bench Press'],
   'Dumbbell Fly': ['Écarté couché (haltère)', 'Écarté haltères', 'Écartés couchés', 'Chest Fly (Dumbbell)'],
   'Pike Pushup': ['Pompe en pique', 'Pompes en pique', 'Pompe pique', 'Pompes pike', 'Pompe pike', 'Pike Push Up', 'Pike push-ups'],
+  'Easy Pike Push Up': ['Pompe en pique facile', 'Pompes piquées faciles'],
   'Elevated Pike Push Up': ['Pompe en pique surélevée', 'Pompes en pique pieds surélevés', 'Pompe pike pieds surélevés', 'Decline Pike Push Up', 'Feet Elevated Pike Push Up'],
   'Wall Walk': ['Marche au mur', 'Wall walks'],
   'Handstand Hold': ['Équilibre', 'Handstand', 'Poirier', 'Équilibre contre le mur', 'Wall Handstand Hold'],
@@ -683,6 +685,7 @@ export const FICHES = {
   'Dumbbell Fly': { muscles: 'Pectoraux (étirement)', steps: ['Allongé sur le banc, haltères au-dessus de la poitrine, coudes légèrement pliés.', 'Ouvre les bras en arc de cercle jusqu’à sentir l’étirement.', 'Ramène les haltères au-dessus de toi comme pour serrer un arbre.'], erreurs: ['Plier puis tendre les coudes : ils restent fixes.', 'Descendre trop bas avec la charge.'], facile: 'Bench Press (Dumbbell)', dur: 'Deficit Push Up' },
   // ---------- Épaules ----------
   'Pike Pushup': { muscles: 'Épaules, triceps', steps: ['Fesses en l’air, corps en V inversé, mains au sol.', 'Plie les coudes et amène le sommet de la tête vers le sol, devant les mains.', 'Repousse jusqu’à tendre les bras en gardant les hanches hautes.'], erreurs: ['Faire une pompe classique en avançant trop le corps.', 'Écarter les coudes sur les côtés.'], facile: 'Hindu Push Up', dur: 'Elevated Pike Push Up' },
+  'Easy Pike Push Up': { muscles: 'Épaules, triceps', steps: ['Corps en V inversé, mains au sol, genoux un peu pliés.', 'Descends la tête seulement à mi-chemin du sol.', 'Repousse jusqu’à tendre les bras.'], erreurs: ['Aplatir le corps comme une pompe classique.', 'Écarter les coudes sur les côtés.'], dur: 'Pike Pushup' },
   'Elevated Pike Push Up': { muscles: 'Épaules, triceps', steps: ['Pieds sur le banc, mains au sol, fesses en l’air, corps en V inversé.', 'Descends le sommet de la tête vers le sol, devant les mains.', 'Repousse jusqu’à tendre les bras, hanches toujours hautes.'], erreurs: ['Aplatir le corps, ce qui transforme l’exercice en pompe déclinée.', 'Mettre les mains trop loin du banc.'], facile: 'Pike Pushup', dur: 'Wall Handstand Push Up Negative' },
   'Wall Walk': { muscles: 'Épaules, gainage, confiance à l’envers', steps: ['Pars en position de pompe, pieds contre le mur.', 'Monte les pieds sur le mur pendant que les mains reculent vers lui.', 'Va aussi près du mur que tu peux, puis redescends en marchant.'], erreurs: ['Aller trop près du mur dès le début.', 'Creuser le dos : serre les fesses et le ventre.'], facile: 'Elevated Pike Push Up', dur: 'Handstand Hold' },
   'Handstand Hold': { muscles: 'Épaules, gainage, équilibre', steps: ['Mains au sol à une main du mur, monte les pieds contre le mur.', 'Bras tendus, pousse le sol pour grandir les épaules.', 'Serre les fesses et les abdominaux, respire calmement.'], erreurs: ['Creuser le dos en banane au lieu de rester gainé.', 'Plier les coudes.'], facile: 'Wall Walk', dur: 'Wall Handstand Push Up Negative' },
@@ -905,6 +908,11 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 94, items: [
+    'Record battu : il s’affiche enfin en grand, avec ton ancien score et ce que tu as gagné. Pareil pour ton 5 km et ton 10 km quand la course arrive de Strava.',
+    'Les courses comptées deux fois (Hevy et Strava) ne le sont plus, et celles qui avaient une durée fausse sont réparées.',
+    'Tes records se recalculent tout de suite quand tu corriges une ancienne séance.',
+  ] },
   { v: 93, items: [
     'Démarrage : toucher l’écran pendant l’animation ne touche plus les boutons cachés dessous, et plus rien ne clignote juste avant.',
   ] },

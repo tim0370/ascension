@@ -1,7 +1,7 @@
 // Le dojo : les figures de calisthénie, chacune en étapes, de la plus simple à la figure finale.
 // Une étape est réussie dès que ton historique contient une série assez longue (ou assez de répétitions).
 // Le chrono de tenue enregistre l'essai dans une séance « Dojo » du jour (quick : pas de +50 XP, ne compte pas dans la semaine).
-import { state, save, exoName } from './store.js';
+import { state, rev, save, exoName } from './store.js';
 import { EXOS } from './data.js';
 import { figure } from './anim.js';
 import { beep, wakeAudio } from './sound.js';
@@ -32,8 +32,8 @@ const TOTAL = FIGURES.reduce((s, f) => s + f.steps.length, 0);
 
 const bestOf = {};
 function best(name) {
-  if (bestOf[name] && bestOf[name].n === state.workouts.length) return bestOf[name];
-  const b = { n: state.workouts.length, r: 0, t: 0 };
+  if (bestOf[name] && bestOf[name].n === rev) return bestOf[name];
+  const b = { n: rev, r: 0, t: 0 };
   for (const w of state.workouts) for (const e of w.exercises) if (e.name === name) for (const s of e.sets) if (s.done !== false) { b.r = Math.max(b.r, s.r || 0); b.t = Math.max(b.t, s.t || 0); }
   return (bestOf[name] = b);
 }

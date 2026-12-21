@@ -1,9 +1,9 @@
 // Pompes du jour : des séries notées en deux touches, n'importe quand dans la journée, hors séance.
 // Elles vont dans une « séance » spéciale du jour (quick: true) : elles comptent pour les quêtes, les hauts faits
 // (100 pompes dans la journée), la carte du corps et les records, mais pas pour l'objectif de la semaine.
-import { state, save, sorted, isRecord } from './store.js';
+import { state, save, sorted, isRecord, bestBefore } from './store.js';
 import { EXOS } from './data.js';
-import { $, esc, plural, ACTIONS, ICON, sheet, toast, burst, xpFly } from './ui.js';
+import { $, esc, plural, ACTIONS, ICON, sheet, toast, burst, recordFx, xpFly } from './ui.js';
 
 const DAY = 864e5;
 const day0 = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
@@ -44,6 +44,7 @@ function add(n, el) {
   let w = quickToday();
   const set = { r: n, done: true, at: Date.now() };
   if (isRecord('Push Up', set, undefined, w && w.id) && !(w && w.exercises[0].sets.some((x) => (x.r || 0) >= n))) set.pr = true;
+  const old = set.pr && bestBefore('Push Up', set);
   if (!w) {
     w = { id: 'q' + Date.now(), title: 'Pompes du jour', quick: true, start: Date.now(), end: Date.now(), exercises: [{ name: 'Push Up', sets: [] }] };
     state.workouts.push(w);
@@ -54,7 +55,7 @@ function add(n, el) {
   save();
   const after = pushToday();
   if (el) xpFly(el, set.pr ? '+35 XP' : '+10 XP');
-  if (set.pr) { burst(); toast('Record : ' + n + ' pompes d’affilée', true); }
+  if (set.pr) recordFx({ name: 'Pompes', now: n + ' rép.', old: old && old.r + ' rép.', gain: old && n > old.r ? '+' + (n - old.r) : '' });
   else if (before < 100 && after >= 100) { burst(); toast('100 pompes aujourd’hui', true); }
   else toast('+' + n + ' pompes · ' + after + ' aujourd’hui');
   refresh();

@@ -1,6 +1,6 @@
 // Ta carrière (les compteurs depuis le début) et le bilan du mois, à faire défiler en plein écran.
 import { EXOS } from './data.js';
-import { state, save, sorted, xpOf, exoName, setText, dur, fr, isHevy } from './store.js';
+import { state, rev, save, sorted, xpOf, exoName, setText, dur, fr, isHevy } from './store.js';
 import { bodyLog } from './stats.js';
 import { figure } from './anim.js';
 import { $, esc, plural, ui, ACTIONS, ICON, sheet, closeSheet, toast, burst } from './ui.js';
@@ -37,7 +37,7 @@ export const tonnes = (kg) => (kg >= 1000 ? fr(kg / 1000, 1) + ' t' : sp(kg) + '
 // (plus de répétitions ou de secondes avec un lest égal ou plus lourd). Un record par exercice et par séance.
 let recCache = null;
 export function allRecords() {
-  if (recCache && recCache.n === state.workouts.length) return recCache.list;
+  if (recCache && recCache.n === rev) return recCache.list;
   const seen = {}, list = [];
   const amt = (x) => x.r || x.t || 0;
   for (const w of sorted().slice().reverse()) {
@@ -53,7 +53,7 @@ export function allRecords() {
       seen[e.name] = prev.concat(e.sets.filter((x) => x.done !== false && amt(x)));
     }
   }
-  recCache = { n: state.workouts.length, list };
+  recCache = { n: rev, list };
   return list;
 }
 

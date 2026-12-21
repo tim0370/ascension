@@ -237,6 +237,7 @@ const MORE = {
   'Ring Push Up': ['Push Up', {  }],
   'Typewriter Push Up': ['Archer Push Up', {  }],
   'Pike Push Up (Weighted)': ['Pike Pushup', {  }],
+  'Easy Pike Push Up': ['Pike Pushup', {  }],
   'Knuckle Push Up': ['Push Up', {  }],
   'Plyometric Push Up (Feet Elevated)': ['Decline Push Up', {  }],
   'Tiger Bend Push Up': ['Push Up', {  }],

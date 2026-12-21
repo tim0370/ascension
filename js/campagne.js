@@ -2,7 +2,7 @@
 // vérifiée dans l'historique (une série, une course, une journée de pompes). +50 XP par étape, +250 par épreuve finale.
 // Un chapitre s'ouvre quand le boss du précédent est battu ; le boss s'ouvre quand les 4 étapes du chapitre sont faites.
 // state.camp = { idÉtape: date de réussite } : sert à l'XP (store.js) et à la fête une seule fois.
-import { state, save, exoName, fr, dur } from './store.js';
+import { state, rev, save, exoName, fr, dur } from './store.js';
 import { EXOS } from './data.js';
 import { figure } from './anim.js';
 import { esc, plural, ACTIONS, ICON, sheet, toast, burst } from './ui.js';
@@ -36,7 +36,7 @@ export const CHAPTERS = [
 // ---------- Vérification dans l'historique ----------
 let cache = null;
 function stats() {
-  if (cache && cache.n === state.workouts.length && cache.at > Date.now() - 5000) return cache;
+  if (cache && cache.n === rev && cache.at > Date.now() - 5000) return cache;
   const best = {}, bestW = [], day = {}, runs = [];
   const isPush = (n) => EXOS[n] && EXOS[n].g === 'pompes';
   for (const w of state.workouts) {
@@ -50,7 +50,7 @@ function stats() {
       if (isPush(e.name)) day[k] = (day[k] || 0) + (s.r || 0);
     }
   }
-  return (cache = { n: state.workouts.length, at: Date.now(), best, bestW, dayMax: Math.max(0, ...Object.values(day)), runs });
+  return (cache = { n: rev, at: Date.now(), best, bestW, dayMax: Math.max(0, ...Object.values(day)), runs });
 }
 // Où en est une étape : v = ton meilleur, goal = le but, ratio de 0 à 1.
 export function stepInfo(st) {

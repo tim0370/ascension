@@ -1604,3 +1604,18 @@ html.light .cid { background: #fff; }
 html.light .qnum { background: rgba(20, 18, 40, .05); border-color: rgba(20, 18, 40, .08); }
 html.light .qnum.on { background: var(--violet); color: #fff; }
 .lesttog { margin-left: auto; color: var(--soft); }
+
+/* v94 : record battu */
+.recfx { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(10, 10, 13, 0.985); animation: fade 0.18s ease; }
+.recfx.out { opacity: 0; transition: opacity 0.2s ease; }
+.recfx > div { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; max-width: 100%; }
+.recfx span { font-family: var(--body); color: #F4F4F6; }
+.recfx .rk { font: 700 30px/1 var(--display); text-transform: uppercase; color: #E2C27A; }
+.recfx .rn { font-size: 17px; font-weight: 600; }
+.recfx .rv { font: 800 clamp(54px, 19vw, 84px)/1 var(--display); margin: 10px 0 4px; animation: recin 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.recfx .ro { font-size: 17px; color: #A9A9B4; }
+.recfx .ro s { text-decoration-color: #E2C27A; text-decoration-thickness: 2px; }
+.recfx .rg { font-size: 18px; font-weight: 700; color: #E2C27A; }
+.recfx .rt { margin-top: 26px; font-size: 14px; color: #A9A9B4; }
+@keyframes recin { from { opacity: 0; transform: scale(1.5); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .recfx, .recfx .rv { animation: none; } }

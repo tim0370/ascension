@@ -10,7 +10,7 @@ export const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
 export const toNum = (v) => parseFloat(String(v).replace(',', '.')) || 0;
 
 // Numéro de version affiché dans les réglages. À augmenter avec VERSION dans sw.js et NEWS dans data.js.
-export const VERSION = 93;
+export const VERSION = 94;
 
 // État de l'interface (pas enregistré). hFilter = filtre de l'historique. edit = brouillon en cours ; pick = à quoi sert le choix d'exercice.
 export const ui = { tab: 'home', historyLimit: 40, pickerQuery: '', enter: true, edit: null, pick: null, hQuery: '' };
@@ -182,6 +182,23 @@ export function levelUp(level, sub, head) {
   document.body.appendChild(box);
   burst();
   setTimeout(() => box.remove(), 2600);
+}
+
+// v94 : record battu. L'ancien score se barre, le nouveau arrive en grand. Se ferme au toucher ou tout seul, le repos continue derrière.
+export function recordFx(o) {
+  document.querySelectorAll('.recfx').forEach((x) => x.remove());
+  const box = document.createElement('div');
+  box.className = 'recfx';
+  box.setAttribute('role', 'status');
+  box.innerHTML = '<div><span class="rk">Record battu</span><span class="rn">' + esc(o.name) + '</span>'
+    + '<span class="rv">' + esc(o.now) + '</span>'
+    + (o.old ? '<span class="ro">Avant : <s>' + esc(o.old) + '</s></span>' : '')
+    + (o.gain ? '<span class="rg">' + esc(o.gain) + '</span>' : '') + '<span class="rt">Touche pour continuer</span></div>';
+  const bye = () => { if (box.classList.contains('out')) return; box.classList.add('out'); setTimeout(() => box.remove(), 220); };
+  box.addEventListener('click', bye);
+  document.body.appendChild(box);
+  burst();
+  setTimeout(bye, 3800);
 }
 
 // Petite explosion de points dorés, pour un record, un niveau ou un rang gagné.

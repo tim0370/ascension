@@ -56,7 +56,7 @@ function canon(o) {
 }
 
 // Mise à niveau des données déjà enregistrées dans le téléphone (une seule fois par version).
-function migrate() {
+export function migrate() {
   const v = state.v || 1;
   if (v < 2) {
     for (const w of state.workouts) canon(w);
@@ -113,6 +113,15 @@ function migrate() {
     for (const [a, b] of Object.entries(moved)) if (prefs[a]) { prefs[b] = Object.assign({}, prefs[a], prefs[b] || {}); delete prefs[a]; }
     state.v = 7; fixed = true;
   }
+  if ((state.v || 0) < 8) {
+    // v94 : courses comptées deux fois (Hevy et Strava), et courses reliées à Strava qui finissaient avant d'avoir commencé.
+    dedupRuns();
+    for (const w of state.workouts) {
+      const t = w.src === 'strava' && w.exercises[0] && w.exercises[0].sets[0] && w.exercises[0].sets[0].t;
+      if (t && !(w.end - w.start >= t * 1000 * 0.98)) w.end = w.start + t * 1000;
+    }
+    state.v = 8; fixed = true;
+  }
   if (fixed) save();
 }
 
@@ -125,7 +134,11 @@ function load() {
   return base;
 }
 
+// v94 : numéro qui change à chaque enregistrement. Les calculs gardés en mémoire (records, figures) s'en servent pour se refaire
+// quand une séance est corrigée (avant, ils ne regardaient que le nombre de séances et restaient faux).
+export let rev = 0;
 export function save() {
+  rev += 1;
   if (frozen) return;
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
@@ -355,6 +368,34 @@ export function isRecord(name, s, before, skipId) {
     }
   }
   return seen; // la toute première fois d'un exercice ne compte pas comme un record
+}
+
+// v94 : ce que la série vient de battre, pour l'afficher au moment du record. Avec un lest égal ou plus lourd : le plus de répétitions ;
+// sinon (jamais fait aussi lourd) : la série la plus lourde d'avant. also = séries déjà validées dans la séance en cours.
+export function bestBefore(name, s, also) {
+  const w = s.w || 0, all = (also || []).slice();
+  for (const o of state.workouts) for (const e of o.exercises) if (e.name === name) for (const x of e.sets) if (x.done !== false && amount(x)) all.push(x);
+  const same = all.filter((x) => (x.w || 0) >= w).sort((a, b) => amount(b) - amount(a))[0];
+  return same || all.sort((a, b) => (b.w || 0) - (a.w || 0) || amount(b) - amount(a))[0] || null;
+}
+
+// v94 : une course venue de Strava et la même déjà présente dans une séance Hevy (heures décalées, ou course + musculation) :
+// on garde celle de Strava. Même jour, distance et temps à 2 % près. Une séance vidée part à la corbeille.
+export function dedupRuns() {
+  const day = (t) => new Date(t).toDateString(), near = (a, b) => Math.abs(a - b) <= 0.02 * Math.max(a, b);
+  const S = state.workouts.filter((w) => w.src === 'strava' && w.exercises[0] && w.exercises[0].sets[0]);
+  let n = 0;
+  for (const w of state.workouts.slice()) {
+    if (w.src === 'strava' || !w.exercises.some((e) => e.name === 'Running')) continue;
+    const twin = (x) => S.some((o) => { const y = o.exercises[0].sets[0]; return day(o.start) === day(w.start) && x.d > 0 && x.t > 0 && near(x.d, y.d || 0) && near(x.t, y.t || 0); });
+    if (!w.exercises.some((e) => e.name === 'Running' && e.sets.some(twin))) continue;
+    n += 1;
+    const before = JSON.parse(JSON.stringify(w));
+    for (const e of w.exercises) if (e.name === 'Running') e.sets = e.sets.filter((x) => !twin(x));
+    w.exercises = w.exercises.filter((e) => e.sets.length);
+    if (!w.exercises.length) { (state.trash = state.trash || []).push({ w: before, at: Date.now() }); state.workouts.splice(state.workouts.indexOf(w), 1); }
+  }
+  return n;
 }
 
 // Marque les séries record d'une séance (s.pr) et compte les exercices concernés (w.prs).

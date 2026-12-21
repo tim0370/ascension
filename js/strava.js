@@ -1,8 +1,8 @@
 // Strava : la course enregistrée par Strava (GPS en arrière-plan, écran éteint, musique devant) arrive toute seule dans Drengr.
 // La liaison passe par le programme Cloudflare (ascension-push), qui garde le code secret de Strava et les clés d'accès.
 // Dans le téléphone : seulement settings.strava = { id, on, name, last, at } (id tiré au hasard, jamais de mot de passe).
-import { state, save, fr, dur } from './store.js';
-import { $, esc, ACTIONS, ICON, sheet, toast, burst } from './ui.js';
+import { state, save, fr, dur, clock, dedupRuns } from './store.js';
+import { $, esc, ACTIONS, ICON, sheet, toast, burst, recordFx } from './ui.js';
 
 const API = 'https://ascension-push.tim0370.workers.dev';
 const WAIT = 10 * 60e3; // une vérification toutes les 10 minutes au plus
@@ -53,11 +53,22 @@ export function addRun(r) {
   w = state.workouts.find((x) => isRunW(x) && x.src !== 'strava' && Math.abs(x.start - r.start) < 90 * 60e3);
   const fresh = !w;
   if (!w) { w = { id, title: 'Course', start: r.start }; state.workouts.push(w); }
-  Object.assign(w, { src: 'strava', sid: String(r.sid), sname: String(r.name || '').slice(0, 80), end: r.start + Math.round((r.elapsed || t) * 1000), exercises: [{ name: 'Running', sets: [{ d, t, done: true }] }] });
+  Object.assign(w, { src: 'strava', sid: String(r.sid), sname: String(r.name || '').slice(0, 80), end: w.start + Math.round((r.elapsed || t) * 1000), exercises: [{ name: 'Running', sets: [{ d, t, done: true }] }] });
   if (splits.length) w.splits = splits; else delete w.splits;
   if (path.length >= 2) { w.path = path; w.gps = true; }
   if (r.elev != null) w.elev = r.elev;
   return fresh ? 'new' : 'upd';
+}
+
+// v94 : la course qui vient d'arriver bat-elle ton 5 km ou ton 10 km ? (temps ramené à la distance exacte)
+export function runRecord(id) {
+  const all = state.workouts.flatMap((w) => w.exercises.filter((e) => e.name === 'Running').flatMap((e) => e.sets.map((x) => ({ id: w.id, d: x.d || 0, t: x.t || 0 })))).filter((x) => x.d > 0 && x.t > 0);
+  for (const D of [10, 5]) {
+    const at = (l) => Math.min(...l.filter((x) => x.d >= D).map((x) => Math.round((x.t / x.d) * D)));
+    const mine = at(all.filter((x) => x.id === id)), old = at(all.filter((x) => x.id !== id));
+    if (isFinite(mine) && isFinite(old) && mine < old) return { name: D + ' km', now: clock(mine), old: clock(old), gain: (old - mine) + ' s de moins' };
+  }
+  return null;
 }
 
 // Va chercher les nouvelles courses. force = tout de suite (bouton), sinon au plus toutes les 10 minutes.
@@ -90,9 +101,12 @@ export async function stravaSync(force) {
       if (!s.on) break;
     }
     if (okAll && s.on) s.ev = 1;
+    if (added) dedupRuns();
     if (added || upd || s.lost) state.workouts.sort((a, b) => a.start - b.start);
     save();
-    if (s.lost) toast('Strava n’est plus relié : relie-le de nouveau dans les Réglages');
+    const rec = added === 1 && !state.active ? runRecord('s' + lastNew.sid) : null;
+    if (rec) recordFx(rec);
+    else if (s.lost) toast('Strava n’est plus relié : relie-le de nouveau dans les Réglages');
     else if (added === 1 && lastNew) { toast('Course Strava ajoutée : ' + fr(Math.round(lastNew.d / 10) / 100) + ' km en ' + dur(Math.round(lastNew.moving || 0)), true); burst(); }
     else if (added > 1) toast(added + ' courses Strava ajoutées', true);
   } catch (e) { console.error('strava', e); } finally { busy = false; }
