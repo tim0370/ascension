@@ -1381,7 +1381,8 @@ Object.assign(ACTIONS, {
 // Le démarrage est allé au bout : l'écran de secours de index.html ne s'affichera pas.
 try { init3d(); } catch (e) {}
 // Petite IA du coach : chargée en fond si elle a été téléchargée ; envoi du carnet des questions mal comprises.
-try { iaWarm(); setTimeout(() => iaSend(true), 4000); document.addEventListener('visibilitychange', () => { if (!document.hidden) iaSend(true); }); } catch (e) { console.error(e); }
+// v97 : la petite IA du coach se chargeait pile à la fin de l'animation et figeait l'écran. Maintenant après, et seulement si le coach est affiché.
+try { if (!petit()) apresIntro(() => setTimeout(iaWarm, 1500)); setTimeout(() => iaSend(true), 4000); document.addEventListener('visibilitychange', () => { if (!document.hidden) iaSend(true); }); } catch (e) { console.error(e); }
 // v83 : la notification « Bilan du matin » ouvre directement le bilan.
 try {
   const openCi = () => { if (!state.active) setTimeout(() => ACTIONS.checkin(), 300); };

@@ -2,7 +2,7 @@
 // garder le doigt dessus ouvre un éventail en demi-cercle, on glisse sur un choix et on lâche pour y aller.
 import { ICON, buzz } from './ui.js';
 
-const R = 135;        // distance entre le bouton et chaque choix
+const R = 148;        // distance entre le bouton et chaque choix
 const HOLD = 200;     // temps d'appui avant l'éventail (ms)
 const DEAD = 58;      // tout près du bouton : aucun choix (lâcher = annuler)
 // Un simple toucher garde son effet (ouvrir la séance), avec une petite onde.
@@ -14,8 +14,8 @@ export function initFan({ items, go, tap }) {
   if (!fab || !fan) return;
   let timer = 0, open = false, sel = -1, list = [], c = { x: 0, y: 0 }, start = null, pid = null;
 
-  // De 150° (à gauche) à 30° (à droite), en passant par le haut (90°).
-  const angle = (i) => (list.length < 2 ? 90 : 150 - (120 * i) / (list.length - 1));
+  // De 168° (à gauche) à 12° (à droite), en passant par le haut (90°).
+  const angle = (i) => (list.length < 2 ? 90 : 168 - (156 * i) / (list.length - 1));
 
   function show() {
     open = true; sel = -1;
@@ -27,7 +27,7 @@ export function initFan({ items, go, tap }) {
       const x = c.x + R * cos, y = c.y - R * sin;
       // L'étiquette est sous son rond, à l'intérieur de l'arc (place libre).
       const lx = x, ly = y + 34, kx = 50, ky = 0;
-      return '<span class="fanit b' + (i % 5) + '" data-i="' + i + '" style="left:' + x + 'px;top:' + y + 'px;--dx:' + (c.x - x) + 'px;--dy:' + (c.y - y) + 'px;--bob:' + (i * 0.37).toFixed(2) + 's;transition-delay:' + i * 38 + 'ms">' + (ICON[it.ic] || '') + '</span>'
+      return '<span class="fanit b' + (i % 5) + '" data-i="' + i + '" style="left:' + x + 'px;top:' + y + 'px;--dx:' + (c.x - x) + 'px;--dy:' + (c.y - y) + 'px;--lx:' + (50 - 58 * cos).toFixed(0) + '%;--ly:' + (50 + 58 * sin).toFixed(0) + '%;--bob:' + (i * 0.37).toFixed(2) + 's;transition-delay:' + i * 38 + 'ms">' + (ICON[it.ic] || '') + '</span>'
         + '<span class="fanlab" data-i="' + i + '" style="left:' + lx + 'px;top:' + ly + 'px;transform:translate(-' + kx + '%,-' + ky + '%)">' + it.t + '</span>';
     }).join('');
     // Les étiquettes du bord ne sortent pas de l'écran.

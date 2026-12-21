@@ -908,6 +908,11 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 97, items: [
+    'Le démarrage s’enchaîne avec l’accueil : le soleil se recolle et glisse à sa place, sans coupure.',
+    'Un plus beau soleil, le même sur l’accueil et en bas.',
+    'Le bouton du bas : quand tu gardes le doigt dessus, il reste un soleil et les choix s’allument autour.',
+  ] },
   { v: 96, items: [
     'Animation du début réparée : elle va jusqu’au bout, et l’accueil n’apparaît qu’une fois qu’elle est finie. Tu peux toujours la passer d’un toucher, dès que c’est écrit en bas.',
   ] },

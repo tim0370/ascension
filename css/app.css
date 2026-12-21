@@ -1770,3 +1770,23 @@ html.light .cta .h1, html.light .cta .h2, html.light .cta .big { color: #FFF6E3;
 html.light .sw.on, html.light .switch.on { background: var(--violet); }
 .coachav { background: linear-gradient(160deg, #FFE79A, #FFB03A) !important; color: #2B0A4F; box-shadow: none; }
 .coachav svg { color: #2B0A4F; stroke: #2B0A4F; }
+
+/* ---------- v97 : un plus beau soleil, le même partout (accueil, repos, bouton du bas) ---------- */
+:root { --so-corps: radial-gradient(circle at 55% 36%, rgba(255, 250, 226, 0.95) 0, rgba(255, 236, 170, 0.6) 26%, rgba(255, 214, 120, 0) 58%), linear-gradient(204deg, #FFD25E 8%, #FFAE45 46%, #FF7A4B 78%, #F2505A 100%); --so-droit: radial-gradient(circle at 50% 34%, rgba(255, 250, 226, 0.95) 0, rgba(255, 236, 170, 0.6) 26%, rgba(255, 214, 120, 0) 58%), linear-gradient(#FFD25E 8%, #FFAE45 46%, #FF7A4B 78%, #F2505A 100%); }
+.soleil { --ds: 244px; }
+.soleil .dm::before { height: var(--ds); background: var(--so-corps); }
+.soleil::before { inset: -46% calc(50% - 50vw); border-radius: 0; box-shadow: none; background: radial-gradient(circle calc(var(--ds) * 0.96), rgba(255, 190, 120, 0.85) 50%, rgba(255, 140, 100, 0.5) 58%, rgba(255, 105, 110, 0.24) 72%, rgba(255, 90, 120, 0.07) 88%, transparent); }
+.vol.bas .soleil { --ds: 190px; }
+.vol.bas .soleil .dm::before { background: linear-gradient(204deg, #FFD271, #FF7A5C 55%, #F2505A); }
+body.accueil.couche #soir .sol { background: linear-gradient(#FFD271, #FF7A5C 55%, #F2505A); }
+/* Le bouton du bas : ce soleil en petit. Doigt dessus, il reste un soleil et les choix s'allument autour, éclairés par lui. */
+.fab, html.light .fab { background: var(--so-droit); box-shadow: 0 0 0 5px var(--bg), 0 6px 30px 4px rgba(255, 120, 90, 0.42); transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.35s ease; }
+body.fan-open .fab, html.light body.fan-open .fab { color: #2B0A4F; background: var(--so-droit); transform: scale(1.06); box-shadow: 0 0 0 0 transparent, 0 0 40px 8px rgba(255, 150, 90, 0.6); }
+.fanhelp { top: auto; bottom: calc(env(safe-area-inset-bottom) + 254px); font-size: 15px; color: var(--soft); }
+#barre button { transition: opacity 0.15s; } body.fan-open:not(.in-session) #barre { display: flex; } body.fan-open #barre button { opacity: 0; pointer-events: none; }
+.fanbg { background: radial-gradient(circle at 50% calc(100% - 48px - env(safe-area-inset-bottom)), rgba(255, 120, 95, 0.34), rgba(255, 100, 110, 0.12) 110px, transparent 210px), linear-gradient(rgba(13, 5, 32, 0.55), rgba(13, 5, 32, 0.96) 62%); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.fanit, html.light .fanit { width: 58px; height: 58px; margin: -29px 0 0 -29px; border: 0; color: #FFE3B0; background: radial-gradient(circle at var(--lx, 50%) var(--ly, 100%), #FF9A5C 0, #A8386E 34%, #4A1B66 66%, #2A1050 100%); box-shadow: 0 8px 20px rgba(5, 0, 20, 0.5); -webkit-backdrop-filter: none; backdrop-filter: none; transition: transform 0.42s cubic-bezier(0.3, 1.35, 0.5, 1), opacity 0.2s ease; }
+#fan.on .fanit { animation: none; }
+#fan.on .fanit.hl, html.light #fan.on .fanit.hl { color: #2B0A4F; background: var(--so-droit); transform: scale(1.22); box-shadow: 0 0 34px 6px rgba(255, 140, 90, 0.6); }
+.fanlab { font-family: var(--body); font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--txt); }
+#fan.on.picking .fanlab { opacity: 0.55; } #fan.on .fanlab.hl { opacity: 1; margin-top: 5px; }

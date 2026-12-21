@@ -13,7 +13,7 @@ const TOUCHERS = ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touc
 const VITE = 'cubic-bezier(.12,.9,.2,1)';
 
 const CSS = '#intro{position:fixed;inset:0;z-index:9999;background:#0D0520;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none;-webkit-user-select:none;user-select:none;overflow:hidden}'
-  + '#intro .sc{position:absolute;left:0;top:0;width:1024px;height:2000px;transform-origin:0 0}'
+  + '#intro .sc{position:absolute;left:0;top:0;width:1024px;height:2000px;transform-origin:0 0;will-change:transform,opacity}'
   + '#intro .sc>*{position:absolute;left:0;top:0;width:1024px;height:2000px;display:block;pointer-events:none}'
   + '#intro .voile{position:absolute;inset:0;pointer-events:none}'
   + '#intro canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}'
@@ -21,7 +21,9 @@ const CSS = '#intro{position:fixed;inset:0;z-index:9999;background:#0D0520;curso
   + '#intro .irang{position:absolute;left:0;right:0;text-align:center;font:600 18px/1 "Bricolage Grotesque",system-ui,sans-serif;color:#FFD271}'
   + '#intro .iskip{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;color:rgba(255,255,255,.35)}'
   + '#intro.vide>*{transition:opacity .28s ease;opacity:0!important}#intro.out{transition:opacity .35s ease;opacity:0}#intro.fast.vide>*{transition-duration:.14s}#intro.fast.out{transition-duration:.2s}'
-  + 'html.demarre body>*:not(#intro){opacity:0!important}';
+  + 'html.demarre body>*:not(#intro){opacity:0!important}html.demarre.prepare body>*:not(#intro){opacity:.01!important}html.arrive #app .soleil{opacity:0}'
+  + '#intro .vol{position:absolute;inset:0;pointer-events:none}#intro .vol.bas{-webkit-mask:linear-gradient(#000 430px,transparent 492px);mask:linear-gradient(#000 430px,transparent 492px)}'
+  + '#intro .vol .dq{transition:none}#intro .vol .soleil{will-change:transform,opacity}#intro .vol .av{position:absolute;left:0;right:0;height:var(--ds);border-radius:50%;background:radial-gradient(circle closest-side,#fff,#FFF6D0 45%,#FFD668 82%,#FFB03A)}#intro .vol .d1 .av{top:0}#intro .vol .d2 .av{bottom:0}';
 
 const f = (n) => n.toFixed(1);
 // Le trait : large au milieu, en pointe aux deux bouts (repère de la coupe, centré en 0,0)
@@ -55,10 +57,12 @@ export function intro(opts = {}) {
   const old = document.getElementById('intro'); if (old) old.remove();
   const box = document.createElement('div'); box.id = 'intro'; box.setAttribute('aria-hidden', 'true');
   const st = document.createElement('style'); st.textContent = CSS; box.appendChild(st);
-  document.documentElement.classList.add('demarre'); // l'app reste cachée dessous jusqu'à la fin
+  // L'app reste cachée dessous jusqu'à la fin. « prepare » (1 %, sous un fond opaque, donc invisible) la fait dessiner tout de suite,
+  // avant l'animation : sinon le téléphone la dessinait d'un coup au moment du passage et l'écran se figeait.
+  document.documentElement.classList.add('demarre', 'prepare');
   document.body.appendChild(box);
 
-  let done = false, raf = 0, arme = false, pret = false;
+  let done = false, raf = 0, film = null, scene = null, arme = false, pret = false;
   const timers = [];
   const finish = (fast) => {
     if (done) return; done = true;
@@ -68,15 +72,52 @@ export function intro(opts = {}) {
     box.classList.add('vide');
     setTimeout(() => {
       cancelAnimationFrame(raf);
-      document.documentElement.classList.remove('demarre');
+      document.documentElement.classList.remove('demarre', 'prepare');
       requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('out')));
       setTimeout(() => { box.remove(); libre(); enCours = null; setTimeout(() => TOUCHERS.forEach((t) => window.removeEventListener(t, bouclier, true)), fast ? 250 : 100); }, fast ? 260 : 420);
     }, fast ? 150 : 300);
   };
+  // v97 : l'accueil prend la suite. Les moitiés se recollent, on avance dans le ciel (les nuages tombent pile sur ceux de l'accueil)
+  // et le soleil glisse à sa place en prenant ses couleurs du soir ; le titre, la liste et la barre montent autour. 1 s.
+  function suite() {
+    if (done) return;
+    const bouton = document.querySelector('#app .soleil'), couche = document.body.classList.contains('couche'), but = bouton || (couche && document.querySelector('#soir .sol'));
+    if (!scene || !document.body.classList.contains('accueil') || !but || document.querySelector('#sheet > *')) { finish(false); return; }
+    done = true; timers.forEach(clearTimeout);
+    const { sc, W, k, X0, Y0 } = scene, r = but.getBoundingClientRect(), cx = X0 + 512 * k, cy = Y0 + (900 + SY) * k, s0 = 2 * R * k / r.width;
+    const vol = document.createElement('div'); vol.className = 'vol' + (bouton ? '' : ' bas');
+    vol.innerHTML = '<div class="soleil"><i class="dq"><i class="dm d1"><i class="av"></i></i><i class="dm d2"><i class="av"></i></i></i>' + (bouton ? '<span class="tx">' + bouton.querySelector('.tx').innerHTML + '</span>' : '') + '</div>';
+    const s = vol.firstChild; s.style.cssText = 'position:absolute;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
+    box.appendChild(vol);
+    const an = (e, frames, duration, delay = 0, easing = 'cubic-bezier(.2,.7,.25,1)') => e && e.animate(frames, { duration, delay, easing, fill: 'both' });
+    document.documentElement.classList.add('arrive'); document.documentElement.classList.remove('demarre', 'prepare'); box.style.background = 'none';
+    // le soleil : recollé, puis à sa place
+    const dx = cx - r.left - r.width / 2, dy = cy - r.top - r.height / 2;
+    an(sc.querySelector('#mh'), [{ transform: 'translate(' + GLI + 'px,' + -ECART + 'px)' }, { transform: 'none' }], 300, 0, 'cubic-bezier(.5,0,.15,1)');
+    an(sc.querySelector('#mb'), [{ transform: 'translate(' + -GLI + 'px,' + ECART + 'px)' }, { transform: 'none' }], 300, 0, 'cubic-bezier(.5,0,.15,1)');
+    sc.querySelectorAll('.tr').forEach((t) => an(t, [{ opacity: 1 }, { opacity: 0 }], 160, 140, 'linear'));
+    an(s, [{ opacity: 0 }, { opacity: 1 }], 150, 250, 'linear');
+    an(s, [{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + s0 + ')' }, { transform: 'none' }], 620, 300, 'cubic-bezier(.45,0,.15,1)');
+    vol.querySelectorAll('.av').forEach((a) => an(a, [{ opacity: 1 }, { opacity: 0 }], 480, 360, 'ease-in-out'));
+    an(vol.querySelector('.tx'), [{ opacity: 0 }, { opacity: 1 }], 260, 700, 'ease-out');
+    // le ciel du démarrage avance et laisse la place à celui de l'accueil
+    an(sc.querySelector('.sol'), [{ opacity: 1 }, { opacity: 0 }], 70, 335, 'linear'); an(sc.querySelector('.lam'), [{ opacity: 1 }, { opacity: 0 }], 190, 60, 'linear');
+    box.querySelectorAll('.ititre,.irang,.iskip').forEach((t) => an(t, [{ opacity: 1 }, { opacity: 0 }], 200, 0, 'ease-out'));
+    const haut = parseFloat(getComputedStyle(document.body).getPropertyValue('--haut')) || 44, K = 800 / 1024;
+    an(sc, [{ transform: sc.style.transform }, { transform: 'translate(' + (W / 2 - 400) + 'px,' + (-330 - haut) + 'px) scale(' + K + ')' }], 640, 300, 'cubic-bezier(.45,0,.15,1)');
+    an(sc, [{ opacity: 1 }, { opacity: 0 }], 400, 420, 'ease-in-out');
+    // l'écran monte autour
+    const monte = [{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }], el = [];
+    [['#app .ac-haut', 490], ['#app .ac-dit', 540], ['#app .ac-liste', 570], ['#app .ac-plus', 610], ['#app .ac-defis', 640], ['#app .ac-alertes', 670], ['#barre', 650]].forEach(([q, d]) => el.push(an(document.querySelector(q), monte, 480, d)));
+    el.push(an(document.getElementById('fab'), [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], 520, 690, 'cubic-bezier(.34,1.4,.64,1)'));
+    if (!bouton) an(vol, [{ opacity: 1 }, { opacity: 0 }], 200, 880, 'linear');
+    const fin = () => { if (!box.isConnected) return; cancelAnimationFrame(raf); document.documentElement.classList.remove('arrive'); box.remove(); libre(); enCours = null; setTimeout(() => { el.forEach((a) => a && a.cancel()); TOUCHERS.forEach((t) => window.removeEventListener(t, bouclier, true)); }, 300); };
+    setTimeout(fin, bouton ? 970 : 1090);
+  }
   // Rien ne passe au travers : tant que l'animation est là (et un court instant après), l'app dessous ne reçoit aucun toucher.
   // Un doigt posé avant que « Toucher pour passer » soit écrit ne compte pas (v96 : celui qui ouvre l'app coupait l'animation).
   // On ferme quand le doigt se lève, pas quand il se pose : sinon la fin du toucher arrivait sur le bouton du dessous.
-  const bouclier = (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); if (e.type === 'pointerdown') arme = pret; else if (e.type === 'pointerup' && arme) finish(true); };
+  const bouclier = (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); if (e.type === 'pointerdown') arme = pret; else if (e.type === 'pointerup' && arme) { if (film && film.currentTime > COUP + 300) suite(); else finish(true); } };
   TOUCHERS.forEach((t) => window.addEventListener(t, bouclier, { capture: true, passive: false }));
 
   // Les images d'abord (gardées dans le téléphone). Si elles n'arrivent pas, l'app s'ouvre sans animation.
@@ -109,7 +150,7 @@ export function intro(opts = {}) {
       + '<g ' + COUPE + '><ellipse id="ieclat" rx="620" ry="150" fill="url(#ilb)" opacity="0"/>'
       + '<g id="ifente" opacity="0"><ellipse rx="520" ry="46" fill="url(#ilg)"/><path d="' + trait(13, 4.5) + '" fill="#fff"/><path d="' + trait(13, 0) + '" fill="#06010F"/></g>'
       + '<path id="ifil" d="' + trait(3.4, 0) + '" fill="#fff" opacity="0"/></g></svg>');
-    monde.appendChild(sc); box.appendChild(monde);
+    monde.appendChild(sc); box.appendChild(monde); scene = { sc, W, k, X0, Y0 };
     const q = (s) => sc.querySelector(s);
     const an = (e, frames, o) => e.animate(frames, { fill: 'both', easing: 'linear', ...o });
 
@@ -118,7 +159,7 @@ export function intro(opts = {}) {
     an(monde, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); // part exactement du fond de l'app, sans saut
     an(nuit, [{ opacity: .94 }, { opacity: 0 }], { duration: 760, easing: 'ease-out' });
     an(q('.sol'), [{ transform: 'translateY(150px)' }, { transform: 'none' }], { duration: 780, easing: 'cubic-bezier(.2,.7,.25,1)' });
-    const film = an(nuages, [{ transform: 'translateX(-26px)' }, { transform: 'none' }], { duration: FIN, easing: 'cubic-bezier(.3,.5,.4,1)' });
+    film = an(nuages, [{ transform: 'translateX(-26px)' }, { transform: 'none' }], { duration: FIN, easing: 'cubic-bezier(.3,.5,.4,1)' });
 
     // 2. La lame passe (90 ms), tout devient sombre et se fige.
     const fil = q('#ifil');
@@ -166,6 +207,6 @@ export function intro(opts = {}) {
     raf = requestAnimationFrame(image);
     timers.push(setTimeout(() => { pret = true; }, 700));
     // La fin suit l'animation elle-même, pas une montre à côté : si le téléphone rame, rien n'est coupé.
-    if (!opts.stay) { film.finished.then(() => finish(false)).catch(() => {}); timers.push(setTimeout(() => finish(false), FIN + 3000)); }
+    if (!opts.stay) { film.finished.then(suite).catch(() => {}); timers.push(setTimeout(suite, FIN + 3000)); }
   }
 }
