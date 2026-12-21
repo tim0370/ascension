@@ -147,7 +147,7 @@ const BACK = {
 // Couleur d'un muscle. Semaine : gris = pas entraîné, violet clair = intermédiaire, violet vif = objectif atteint (10 séries ou plus).
 const GOAL = 10;
 function colorOf(mode, d) {
-  if (mode === 'vol') return !d.week ? '' : d.week >= GOAL ? '#7C5CF5' : '#BCAEFF';
+  if (mode === 'vol') return !d.week ? '' : d.week >= GOAL ? '#FFB638' : '#FFE1A6';
   if (!d.last) return '';
   return d.rec >= 90 ? '#3FD69B' : d.rec >= 55 ? '#FFB03B' : '#FF5468';
 }
@@ -187,7 +187,7 @@ export function bodyCard() {
   else txt = low.length ? 'Moins travaillé que d’habitude cette semaine : ' + low.slice(0, 3).join(', ') + '.' : 'Objectif atteint = ' + GOAL + ' séries ou plus cette semaine sur ce muscle.';
   const legend = mode === 'rec'
     ? '<span class="lg"><i style="background:#3FD69B"></i>Prêt</span><span class="lg"><i style="background:#FFB03B"></i>En cours</span><span class="lg"><i style="background:#FF5468"></i>Fatigué</span><span class="lg"><i style="background:#5C5C66"></i>Pas travaillé</span>'
-    : '<span class="lg"><i style="background:#5C5C66"></i>Pas entraîné</span><span class="lg"><i style="background:#BCAEFF"></i>Intermédiaire</span><span class="lg"><i style="background:#7C5CF5"></i>Objectif atteint</span>';
+    : '<span class="lg"><i style="background:#5C5C66"></i>Pas entraîné</span><span class="lg"><i style="background:#FFE1A6"></i>Intermédiaire</span><span class="lg"><i style="background:#FFB638"></i>Objectif atteint</span>';
   return '<section class="glass card col tint t-teal" style="gap:12px" id="bodycard"><div class="row between" style="flex-wrap:wrap;gap:10px"><span class="h2">Tes muscles</span>'
     + '<div class="seg2"><button type="button" class="' + (mode === 'rec' ? 'on' : '') + '" data-act="body-mode" data-m="rec">Récupération</button><button type="button" class="' + (mode === 'vol' ? 'on' : '') + '" data-act="body-mode" data-m="vol">Semaine</button></div></div>'
     + bodyMap(mode) + '<div class="row center" style="gap:14px;flex-wrap:wrap">' + legend + '</div>'

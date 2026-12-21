@@ -4,8 +4,10 @@
 // l'iPhone mettait l'app en veille : les rappels n'étaient jamais enregistrés).
 // L'app calcule elle-même ses prochains rappels et les confie au petit programme Cloudflare (dossier ascension-push),
 // qui les envoie à l'heure exacte. Sur iPhone : seulement si Drengr est ouverte depuis l'icône de l'écran d'accueil.
-import { state, save, exoName } from './store.js';
+import { petit, state, save, exoName } from './store.js';
 import { ACTIONS, toast } from './ui.js';
+import { souStatus } from './souplesse.js';
+import { apresIntro } from './soleil.js';
 import { streak } from './quetes.js';
 import { TYPES, nextType, testDue, plan } from './programme.js';
 import { weekPlan, missedYesterday } from './semaine.js';
@@ -37,7 +39,9 @@ export const KINDS = [
   ['coach', 'Le mot du coach', 'Une fois par jour au plus : une douleur à vérifier, une séance à rattraper ou un record à ta portée.'],
   ['matin', 'Bilan du matin', 'Dès que ton mode Sommeil se coupe (avec le Raccourci Apple Santé), sinon du lundi au jeudi à 7 h 10.'],
 ];
-const kindOn = (k) => !(state.settings.notifOff || {})[k];
+// v95 : bilan du lundi, mot du coach et bilan du matin sont mis de côté avec le reste du tri.
+export const kindVisible = (k) => !petit() || !['monday', 'coach', 'matin'].includes(k);
+const kindOn = (k) => kindVisible(k) && !(state.settings.notifOff || {})[k];
 
 // La liste des prochains rappels (8 jours au plus). withRest : on ajoute la fin du repos (quand l'app passe en arrière-plan).
 export function planItems(withRest) {
@@ -89,6 +93,20 @@ export function planItems(withRest) {
           if (same) { same.title += ' + défi'; same.body = same.body.replace(/\.( Ta flamme.*)?$/, '') + ', et le ' + what + '.' + ((same.body.match(/ Ta flamme.*$/) || [''])[0]); continue; }
           items.push({ at, title: s.p.name + ' · jour ' + dn, body: pl.test ? 'Jour de test : une seule série, au maximum.' : pl.text, tag: 'p30' });
         }
+      }
+    } catch (e) { /* rien */ }
+  }
+  // Souplesse : ajoutée au rappel du même jour, sinon seule (aujourd'hui et les 2 jours suivants).
+  if (kindOn('p30')) {
+    try {
+      const s = souStatus();
+      for (let k = s && s.doneToday ? 1 : 0; s && !s.finished && k <= 2; k++) {
+        const dn = s.day + k - (s.doneToday ? 1 : 0), at = atHour(t0 + k * DAY + 3 * 3600e3, h);
+        if (dn > 30) break;
+        if (dn % 7 === 0 || at <= now) continue;
+        const same = items.find((x) => (x.tag === 'day' || x.tag === 'p30') && midnight(x.at) === midnight(at));
+        if (same) same.body += ' Puis ta souplesse, 10 minutes.';
+        else items.push({ at, title: 'Souplesse, jour ' + dn, body: '10 minutes, au calme.', tag: 'p30' });
       }
     } catch (e) { /* rien */ }
   }

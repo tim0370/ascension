@@ -8,6 +8,7 @@
 //   { id, at, msg, kind: 'setting', key, value }   change un réglage (pas le code, les notifications ni les liaisons)
 //   { id, at, msg, kind: 'sync' }   demande une copie fraîche des données pour le PC
 // Appliqué à l'ouverture et au retour, jamais pendant une séance. Une copie des données d'avant est gardée une fois par envoi.
+import { apresIntro } from './soleil.js';
 import { state, save } from './store.js';
 import { esc, ACTIONS, sheet, closeSheet, toast } from './ui.js';
 import { cloudOn, cloudSync } from './sauvegarde.js';
@@ -117,5 +118,5 @@ function sheetPc(list) {
 
 Object.assign(ACTIONS, { 'pc-check': () => { last = 0; pcSync().then(() => toast('Vérifié')); } });
 
-setTimeout(pcSync, 5000);
+apresIntro(() => setTimeout(pcSync, 2500));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(pcSync, 1500); });

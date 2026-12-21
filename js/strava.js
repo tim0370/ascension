@@ -1,6 +1,7 @@
 // Strava : la course enregistrée par Strava (GPS en arrière-plan, écran éteint, musique devant) arrive toute seule dans Drengr.
 // La liaison passe par le programme Cloudflare (ascension-push), qui garde le code secret de Strava et les clés d'accès.
 // Dans le téléphone : seulement settings.strava = { id, on, name, last, at } (id tiré au hasard, jamais de mot de passe).
+import { apresIntro } from './soleil.js';
 import { state, save, fr, dur, clock, dedupRuns } from './store.js';
 import { $, esc, ACTIONS, ICON, sheet, toast, burst, recordFx } from './ui.js';
 
@@ -195,4 +196,4 @@ document.addEventListener('visibilitychange', () => {
   else if (stravaOn()) stravaSync().then((n) => { if (n) import('./app.js').then((a) => a.render()); });
 });
 // À l'ouverture de l'app.
-setTimeout(() => { if (stravaOn()) stravaSync().then((n) => { if (n) import('./app.js').then((a) => a.render()); }); }, 2500);
+apresIntro(() => setTimeout(() => { if (stravaOn()) stravaSync().then((n) => { if (n) import('./app.js').then((a) => a.render()); }); }, 600));

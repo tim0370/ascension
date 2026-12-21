@@ -144,19 +144,19 @@ export async function shareImage(title, big, cells, file) {
   const W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const x = c.getContext('2d');
-  x.fillStyle = '#0E0E12'; x.fillRect(0, 0, W, H);
-  const glow = x.createRadialGradient(880, 160, 0, 880, 160, 760); glow.addColorStop(0, 'rgba(124,92,245,0.45)'); glow.addColorStop(1, 'rgba(124,92,245,0)');
+  x.fillStyle = '#0D0520'; x.fillRect(0, 0, W, H);
+  const glow = x.createRadialGradient(880, 160, 0, 880, 160, 760); glow.addColorStop(0, 'rgba(255,182,56,0.45)'); glow.addColorStop(1, 'rgba(255,182,56,0)');
   x.fillStyle = glow; x.fillRect(0, 0, W, H);
   const gold = x.createLinearGradient(0, 320, 0, 520); gold.addColorStop(0, '#F3DFA8'); gold.addColorStop(1, '#B8913F');
   const t = (s, X, Y, font, color) => { x.font = font; x.fillStyle = color; x.textAlign = 'left'; x.fillText(s, X, Y); };
-  t('DRENGR', 80, 130, '600 34px "Barlow Condensed", sans-serif', '#B9A8FF');
-  t(title, 80, 250, '700 76px "Barlow Condensed", sans-serif', '#F4F2F8');
-  t(big, 80, 430, '700 140px "Barlow Condensed", sans-serif', gold);
+  t('DRENGR', 80, 130, '600 34px "Bricolage Grotesque", sans-serif', '#FFD271');
+  t(title, 80, 250, '700 76px "Bricolage Grotesque", sans-serif', '#F4F2F8');
+  t(big, 80, 430, '700 140px "Bricolage Grotesque", sans-serif', gold);
   cells.forEach((cl, i) => {
     const X = 80 + (i % 2) * 470, Y = 620 + Math.floor(i / 2) * 210;
     x.fillStyle = 'rgba(255,255,255,0.06)'; x.beginPath(); if (x.roundRect) x.roundRect(X, Y - 110, 440, 180, 32); else x.rect(X, Y - 110, 440, 180); x.fill();
-    t(cl[0], X + 36, Y, '700 72px "Barlow Condensed", sans-serif', '#F4F2F8');
-    t(cl[1], X + 36, Y + 46, '500 32px Barlow, sans-serif', '#A29DB0');
+    t(cl[0], X + 36, Y, '700 72px "Bricolage Grotesque", sans-serif', '#F4F2F8');
+    t(cl[1], X + 36, Y + 46, '500 32px "Bricolage Grotesque", sans-serif', '#A29DB0');
   });
   const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
   const f = new File([blob], file, { type: 'image/png' });

@@ -1,7 +1,7 @@
 // Onglet Progression : examens de rang, arbres de progression, équilibre du corps, poids et photos.
 import { capCard } from './cap.js';
 import { RANKS, TREES, CATS, LETTRES, QUALITES, EXOS } from './data.js';
-import { state, save, fr, dateFr, routines, exoHistory, exoName, setText, isHevy, isBand, totalXp } from './store.js';
+import { petit, state, save, fr, dateFr, routines, exoHistory, exoName, setText, isHevy, isBand, totalXp } from './store.js';
 import { season } from './saison.js';
 import { rankInfo, testStatus, allTrees, treeStatus, balance, bodyLog, addWeight, delWeight, bodyInfo, letterOf } from './stats.js';
 import { figure } from './anim.js';
@@ -10,6 +10,7 @@ import { $, esc, plural, toNum, ui, ACTIONS, ICON, rankSvg, toast, sheet, closeS
 import { render } from './app.js';
 import { bodyCard } from './corps.js';
 import { goalsCard } from './objectifs.js';
+import { viewCourse } from './course.js';
 import { measuresCard } from './mesures.js';
 import { careerTotals } from './bilan.js';
 import { analyseCard } from './analyse.js';
@@ -27,7 +28,7 @@ export function radarSvg(q, small) {
   let s = '<svg class="radar" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Tes 5 qualités : ' + q.map((x) => x.name + ' ' + x.letter).join(', ') + '">';
   for (let k = 1; k <= 6; k++) s += '<polygon points="' + poly(k) + '" fill="none" stroke="rgba(255,255,255,' + (k === 6 ? 0.16 : 0.07) + ')" stroke-width="1"/>';
   q.forEach((_, i) => { const p = pt(i, 6); s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) + '" stroke="rgba(255,255,255,0.07)"/>'; });
-  s += '<g class="radar-poly" style="transform-origin:' + cx + 'px ' + cy + 'px"><polygon points="' + poly((i) => Math.max(0.35, q[i].score)) + '" fill="rgba(132,104,232,0.26)" stroke="#8468E8" stroke-width="2" stroke-linejoin="round"/>';
+  s += '<g class="radar-poly" style="transform-origin:' + cx + 'px ' + cy + 'px"><polygon points="' + poly((i) => Math.max(0.35, q[i].score)) + '" fill="rgba(255,182,56,0.26)" stroke="#FFB638" stroke-width="2" stroke-linejoin="round"/>';
   q.forEach((x, i) => { const p = pt(i, Math.max(0.35, x.score)); s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.2" fill="#D8BD82"/>'; });
   s += '</g>';
   if (!small) {
@@ -35,7 +36,7 @@ export function radarSvg(q, small) {
     q.forEach((x, i) => {
       const p = pt(i, 7.3), dx = i === 1 ? 6 : i === 4 ? -6 : 0;
       const ly = i === 0 ? p[1] - 14 : i === 1 || i === 4 ? p[1] - 2 : p[1] + 6;
-      s += '<text x="' + (p[0] + dx).toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-size="22" font-weight="700" fill="#D8BD82">' + x.letter + '</text>'
+      s += '<text x="' + (p[0] + dx).toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-size="22" font-weight="700" fill="#D8BD82">' + x.letter + '</text>'
         + '<text x="' + (p[0] + dx).toFixed(1) + '" y="' + (ly + 15).toFixed(1) + '" text-anchor="middle" font-size="12.5" fill="#A29DB0">' + SHORT[x.id] + '</text>';
     });
   }
@@ -129,7 +130,7 @@ function sheetTree(id) {
     const icon = n.state === 'done' ? ICON.check : (n.state === 'current' ? ICON.dot : ICON.lock);
     h += '<button type="button" class="node ' + n.state + '"' + (n.run ? ' data-act="run"' : ' data-act="exo" data-name="' + esc(n.exo) + '"') + '><span class="mark" style="' + (n.state === 'current' ? 'color:var(--violet)' : '') + '">' + icon + '</span>';
     if (n.state === 'current') {
-      h += '<div class="exo grow" style="border-color:rgba(132,104,232,0.6)"><div class="row between"><span style="font-weight:600">' + esc(n.label) + '</span><span class="tag">En cours</span></div>'
+      h += '<div class="exo grow" style="border-color:rgba(255,182,56,0.6)"><div class="row between"><span style="font-weight:600">' + esc(n.label) + '</span><span class="tag">En cours</span></div>'
         + '<div class="bar"><div style="width:' + Math.round(n.ratio * 100) + '%"></div></div><span class="small mut">Objectif : ' + goalText(n) + (n.best ? ' · ton meilleur : ' + esc(n.best) : ' · pas encore essayé') + '</span></div>';
     } else {
       h += '<div class="col grow" style="gap:2px"><span style="font-weight:600">' + esc(n.label) + '</span><span class="small mut">' + (n.state === 'done' ? 'Validé' : 'Objectif : ' + goalText(n)) + '</span></div>';
@@ -153,14 +154,15 @@ export function viewProgress() {
   const info = rankInfo();
   let h = '<div class="col" style="gap:2px"><span class="small mut">' + plural(state.workouts.filter((w) => !w.quick).length, 'séance', 'séances') + ' au total</span><h1 class="h1">Progression</h1></div>';
   h += hint('progres', 'Ton rang vient de tes 5 qualités (force, explosivité, vitesse, endurance, maîtrise), calculées d’après tes meilleures séries. Touche n’importe quelle carte pour voir le détail.');
-  h += hevyCard();
+  if (!petit()) h += hevyCard();
   const sh = (t, c) => '<div class="sechead"><span class="h2 row" style="gap:10px"><i class="secdot ' + c + '"></i>' + t + '</span></div>';
   h += rankCard(info);
   // v87 : l'XP (le niveau a disparu) : tout ce que tu as gagné, et ce mois-ci dans la saison.
-  if (state.workouts.length) { const se = season(); h += '<section class="glass card row tap tint t-gold" role="button" tabindex="0" data-act="level" style="gap:14px;align-items:center"><div class="col grow" style="gap:2px;min-width:0"><span class="label" style="color:var(--gold)">Ton XP</span><span class="h2 gold-text">' + totalXp().toLocaleString('fr-FR') + ' XP</span><span class="small mut">Ce mois-ci : ' + se.xp.toLocaleString('fr-FR') + ' XP · palier ' + se.tier + ' sur 30 de la saison</span></div>' + ICON.chev + '</section>'; }
-  h += analyseCard();
+  if (!petit() && state.workouts.length) { const se = season(); h += '<section class="glass card row tap tint t-gold" role="button" tabindex="0" data-act="level" style="gap:14px;align-items:center"><div class="col grow" style="gap:2px;min-width:0"><span class="label" style="color:var(--gold)">Ton XP</span><span class="h2 gold-text">' + totalXp().toLocaleString('fr-FR') + ' XP</span><span class="small mut">Ce mois-ci : ' + se.xp.toLocaleString('fr-FR') + ' XP · palier ' + se.tier + ' sur 30 de la saison</span></div>' + ICON.chev + '</section>'; }
+  if (!petit()) h += analyseCard();
   // Objectifs : le grand objectif de 12 semaines puis les tiens.
   h += goalsCard(state.settings.noProg ? '' : capCard());
+  if (petit()) h += '<button type="button" class="glass card row tap" data-tab="history" style="gap:12px;width:100%;text-align:left"><span class="col grow" style="gap:2px"><span class="h2">Toutes tes séances</span><span class="small mut">À revoir ou à corriger</span></span>' + ICON.chev + '</button>' + sh('Courses', 't-cyan') + '<div class="col lescourses" style="gap:14px">' + viewCourse() + '</div>';
   h += sh('Ton corps', 't-blue') + bodyCard();
   const car = careerTotals();
   h += sh('Ton histoire', 't-orange') + '<div class="tiles">'
@@ -198,7 +200,7 @@ export function viewProgress() {
     h += '<section class="glass card row tap tint t-pink" role="button" tabindex="0" data-act="body"><div class="col grow"><span class="label">Poids</span>'
       + '<span class="h2">' + (log.length ? fr(log[0].kg, 1) + ' kg' : 'Pas encore noté') + '</span><span class="small mut">' + (log.length ? 'Noté ' + dateFr(log[0].d) + (log.length > 1 ? ' · ' + (log[0].kg - log[log.length - 1].kg >= 0 ? '+' : '') + fr(log[0].kg - log[log.length - 1].kg, 1) + ' kg depuis le début' : '') : 'Touche pour ajouter une pesée') + '</span></div>' + ICON.chev + '</section>';
   }
-  if ((state.measures || []).length) h += measuresCard();
+  if (!petit() && (state.measures || []).length) h += measuresCard();
   h += '<section class="glass card col tap tint t-pink" role="button" tabindex="0" data-act="photos" style="gap:10px"><div class="row between"><div class="col"><span class="label">Photos</span><span class="h2" id="photo-count">' + (photos ? plural(photos.length, 'photo', 'photos') : 'Photos de suivi') + '</span></div>' + ICON.chev + '</div>'
     + '<span class="small mut">' + photoHint() + '</span></section>';
   if (!photos) listPhotos().then((p) => { photos = p; const el = $('photo-count'); if (el) el.textContent = plural(p.length, 'photo', 'photos'); }).catch(() => { photos = []; });

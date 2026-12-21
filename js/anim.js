@@ -364,6 +364,9 @@ const MORE = {
   '90 90 Hip Stretch': ['stretch-ham', { f: HOLD({ h: [48, G - 3.6], t: -84, hd: -80, a1: { to: [58, G - 0.6], s: 'back' }, l1: [4, 96, 0], l2: [172, 84, 180] }, 0.5), m: ['glute'], d: 5 }],
   'Worlds Greatest Stretch': ['Lunge', { f: [st({ h: [52, 44], t: -40, l1: { to: [66, AY], s: 'fwd' }, l2: { to: [30, AY], s: 'fwd', f: 180 }, a1: { to: [58, G - 0.6] } }), st({ h: [52, 44], t: -40, l1: { to: [66, AY], s: 'fwd' }, l2: { to: [30, AY], s: 'fwd', f: 180 }, a1: [-90, -90] })], m: ['th', 'back'], d: 5 }],
   'Side Lunge Stretch': ['Cossack Squat', {  }],
+  // Souplesse (souplesse.js)
+  'sou-squat': ['Squat (Bodyweight)', { f: HOLD(squatLow({ h: [42, 50.5], t: -62, hd: -76, a1: [30, -40], a2: [34, -44] }), 0.5), m: ['th', 'calf', 'glute'], d: 5 }],
+  'sou-genou': ['Lunge', { f: [st({ h: [47, 46], t: -88, l1: { to: [57, AY], s: 'fwd' }, l2: { to: [31, AY], s: 'fwd', f: 180 } }), st({ h: [51, 46.4], t: -86, l1: { to: [57, AY], s: 'fwd' }, l2: { to: [32, AY], s: 'fwd', f: 180 } })], m: ['calf'], eq: [['wall', 74]], d: 5 }],
 };
 for (const [k, [base, o]] of Object.entries(MORE)) FIG[k] = Object.assign({}, FIG[base], o);
 

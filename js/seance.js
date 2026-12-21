@@ -1,6 +1,7 @@
 // Tout ce qui concerne une séance : routines, échauffement, vue d'ensemble, exercice en grand,
 // repos, choix et fiche d'un exercice, modification d'une routine ou d'une séance passée, bilan de fin.
 import { EXOS, FICHES, WARMUP, GROUPES, AKA } from './data.js';
+import { weekCard } from './semaine.js';
 import { figure } from './anim.js';
 import { progCard, progDone, progPlan, progOn, stepEntry, stepUp, nextStep, curStep, stepDesc, STEPS, modelMin } from './programme.js';
 import { predictions, whenTxt, checkin, dayKey } from './forme.js';
@@ -12,7 +13,7 @@ import { dailyQuests, feats } from './quetes.js';
 import { beep, wakeAudio } from './sound.js';
 import { bodyLog } from './stats.js';
 import { season, TIER_XP, TIERS } from './saison.js';
-import {
+import { petit,
   state, save, exoName, lastSets, kindOf, sorted, xpOf, totalXp, levelInfo, countPrs, isRecord, bestBefore,
   fr, dur, clock, dateFr, setText, isBand, exoHistory, routines, measureOf, lestOf, restOf, setPref, prefOf,
 } from './store.js';
@@ -205,6 +206,13 @@ function reLest(ex) {
 }
 
 // Démarre une séance préparée par le programme guidé (programme.js).
+// Les exercices tels qu'ils seront dans la séance (charges et objectifs) : sert aussi à l'accueil (v95).
+export function preview(p) {
+  const L = p.exercises.map((e) => Object.assign(buildExo(e.name, e.sets, p.title, lestRef(e)), e.bloc ? { bloc: e.bloc } : {}, e.alt ? { alt: e.alt } : {}, e.ss ? { ss: true } : {}));
+  if (!p.test) p.exercises.forEach((pe, i) => { if (pe.step) stepify(L[i], pe); });
+  else for (const e of L) { for (const x of e.sets) { x.w = 0; x.r = 0; x.t = 0; } e.goals = []; }
+  return L;
+}
 export function startPlan(p) {
   const a = { title: p.title, label: p.label, routineId: null, start: Date.now(), view: 'list', idx: 0, setIdx: 0, rest: null, prog: p.prog,
     exercises: p.exercises.map((e) => Object.assign(buildExo(e.name, e.sets, p.title, lestRef(e)), e.bloc ? { bloc: e.bloc } : {}, e.alt ? { alt: e.alt } : {}, e.ss ? { ss: true } : {})) };
@@ -235,12 +243,12 @@ export function viewWorkout() {
     // Séance déjà faite aujourd'hui : la carte montre la suivante, sans pousser à la faire tout de suite.
     const t0 = new Date().setHours(0, 0, 0, 0);
     const doneToday = state.workouts.some((w) => w.start >= t0 && !w.boss && !w.quick && w.exercises.some((e) => e.name !== 'Running'));
-    h += progOn() ? progCard(true, doneToday) : routinesCard();
+    h += progOn() ? progCard(true, doneToday, petit()) + (petit() ? weekCard() : '') : routinesCard();
     // Le reste (routines, séance libre, course) est rangé derrière deux tuiles, pour laisser la place au programme.
     const T = (act, t, label, fig, title, sub) => '<section class="glass tile tap tint figtile ' + t + '" role="button" tabindex="0" data-act="' + act + '"><span class="label violet">' + label + '</span><div class="tilefig">' + figure(fig) + '</div>' + (title ? '<span class="h2">' + title + '</span>' : '') + '<span class="small mut">' + sub + '</span></section>';
     h += '<div class="tiles">' + T('routines', 't-violet', 'Mes routines', 'Triceps Dip', plural(routines().length, 'routine', 'routines'), 'Full Body, séance libre')
-      + T('run', 't-cyan', 'Course', 'Running', 'Mes courses', 'Strava, records, parcours')
-      + T('chrono2', 't-red', 'Chrono', 'Burpee', '4 modes', 'Tabata, EMOM, AMRAP')
+      + (petit() ? '' : T('run', 't-cyan', 'Course', 'Running', 'Mes courses', 'Strava, records, parcours'))
+      + (petit() ? '' : T('chrono2', 't-red', 'Chrono', 'Burpee', '4 modes', 'Tabata, EMOM, AMRAP'))
       + T('quick', 't-orange', 'Pompes du jour', 'Push Up', 'Hors séance', 'Une série vite notée') + '</div>'
       + '<section class="glass card row tap tint t-teal" role="button" tabindex="0" data-act="cooldown" style="gap:12px;padding:10px 16px 10px 10px"><div class="tilefig" style="width:96px;flex:none">' + figure('stretch-dog') + '</div><div class="col grow" style="gap:2px"><span style="font-weight:700">Retour au calme</span><span class="small mut">3 minutes d’étirements guidés</span></div>' + ICON.chev + '</section>';
     return h;
@@ -278,7 +286,7 @@ function viewList(a) {
     + '<span class="num" id="elapsed" style="font-size:22px;color:var(--soft)">' + clock((Date.now() - a.start) / 1000) + '</span></div>';
   h += feelCard(a);
   h += hint('seance', 'Touche un exercice pour l’ouvrir en grand. Appuie longtemps dessus puis glisse pour changer sa place. Le bouton ⋯ à droite d’un exercice permet de le retirer, le remplacer ou changer son repos. Le + entre deux exercices en ajoute un.');
-  h += '<section class="glass card hud col" style="gap:10px"><div class="row between"><span class="h2">' + done + ' sur ' + plural(total, 'série', 'séries') + '</span><span class="gold-text num" style="font-size:17px">+' + (done * 10) + ' XP</span></div>'
+  h += '<section class="glass card hud col" style="gap:10px"><div class="row between"><span class="h2">' + done + ' sur ' + plural(total, 'série', 'séries') + '</span><span class="gold-text num xptag" style="font-size:17px">+' + (done * 10) + ' XP</span></div>'
     + '<div class="bar gold"><div style="width:' + (total ? Math.round((done / total) * 100) : 0) + '%"></div></div>'
     + (a.tip ? '<span class="small" style="color:var(--violet-soft)">' + esc(a.tip) + '</span>' : '') + '</section>';
   a.exercises.forEach((e, i) => {
@@ -831,24 +839,24 @@ async function shareImage(w) {
   let sets = 0, reps = 0;
   for (const e of w.exercises) for (const s of e.sets) { sets += 1; reps += s.r || 0; }
   const r = routines().find((x) => norm(x.title) === norm(w.title));
-  text('DRENGR', 80, 130, '600 34px "Barlow Condensed", sans-serif', '#B9A8F5');
-  text(dateFr(w.start, true), W - 80, 130, '500 34px Barlow, sans-serif', '#A29DB0', 'right');
-  text(r ? r.label : clean(w.title), 80, 260, '700 84px "Barlow Condensed", sans-serif', '#F4F2F8');
-  text('+' + xpOf(w) + ' XP', 80, 400, '700 120px "Barlow Condensed", sans-serif', gold);
+  text('DRENGR', 80, 130, '600 34px "Bricolage Grotesque", sans-serif', '#FFD271');
+  text(dateFr(w.start, true), W - 80, 130, '500 34px "Bricolage Grotesque", sans-serif', '#A29DB0', 'right');
+  text(r ? r.label : clean(w.title), 80, 260, '700 84px "Bricolage Grotesque", sans-serif', '#F4F2F8');
+  text('+' + xpOf(w) + ' XP', 80, 400, '700 120px "Bricolage Grotesque", sans-serif', gold);
   const stats = [[(w.end - w.start) >= 60e3 ? Math.round((w.end - w.start) / 60e3) + ' min' : dur((w.end - w.start) / 1000), 'durée'], [String(sets), 'séries'], [String(reps), 'répétitions']];
   if (w.prs) stats.push([String(w.prs), w.prs > 1 ? 'records' : 'record']);
-  stats.forEach((st, i) => { const x = 80 + i * ((W - 160) / stats.length); text(st[0], x, 520, '700 56px "Barlow Condensed", sans-serif', '#F4F2F8'); text(st[1], x, 566, '500 30px Barlow, sans-serif', '#A29DB0'); });
+  stats.forEach((st, i) => { const x = 80 + i * ((W - 160) / stats.length); text(st[0], x, 520, '700 56px "Bricolage Grotesque", sans-serif', '#F4F2F8'); text(st[1], x, 566, '500 30px "Bricolage Grotesque", sans-serif', '#A29DB0'); });
   g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(80, 620, W - 160, 2);
   let y = 700;
   for (const e of w.exercises.slice(0, 9)) {
-    text(exoName(e.name), 80, y, '600 38px Barlow, sans-serif', '#F4F2F8');
+    text(exoName(e.name), 80, y, '600 38px "Bricolage Grotesque", sans-serif', '#F4F2F8');
     let line = e.sets.map((s) => setText(s, e.name)).join(', ');
-    g.font = '500 32px Barlow, sans-serif';
+    g.font = '500 32px "Bricolage Grotesque", sans-serif';
     while (g.measureText(line).width > 520 && line.length > 4) line = line.slice(0, -2);
-    text(line, W - 80, y, '500 32px Barlow, sans-serif', e.sets.some((s) => s.pr) ? '#D8BD82' : '#A29DB0', 'right');
+    text(line, W - 80, y, '500 32px "Bricolage Grotesque", sans-serif', e.sets.some((s) => s.pr) ? '#D8BD82' : '#A29DB0', 'right');
     y += 68;
   }
-  if (w.exercises.length > 9) text('et ' + (w.exercises.length - 9) + ' de plus', 80, y, '500 30px Barlow, sans-serif', '#8D889C');
+  if (w.exercises.length > 9) text('et ' + (w.exercises.length - 9) + ' de plus', 80, y, '500 30px "Bricolage Grotesque", sans-serif', '#8D889C');
   const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
   const file = new File([blob], 'ascension-seance-' + new Date(w.start).toISOString().slice(0, 10) + '.png', { type: 'image/png' });
   try {
@@ -918,7 +926,7 @@ function sheetSummary(w, label, xpBefore, qNew, fNew) {
     else t.push('Même niveau que la dernière fois : c’est en tenant ce niveau que le prochain record arrive.');
     if (!w.quick && !w.boss) { const m = monthAgo(w); if (m) t.push(m); }
     t.push('Maintenant : un vrai repas avec des protéines dans les 2 heures, puis une bonne nuit.');
-    h += '<section class="glass card row" style="gap:12px;align-items:flex-start"><span class="coachav">' + ICON.bolt + '</span><div class="col grow" style="gap:4px"><span class="label violet">Le mot du coach</span><span class="small" style="color:var(--soft)">' + esc(t.join(' ')) + '</span></div></section>';
+    h += '<section class="glass card row" style="gap:12px;align-items:flex-start"><span class="coachav">' + ICON.bolt + '</span><div class="col grow" style="gap:4px"><span class="label violet">' + (petit() ? 'À retenir' : 'Le mot du coach') + '</span><span class="small" style="color:var(--soft)">' + esc(t.join(' ')) + '</span></div></section>';
   } catch (e) { console.error(e); }
   if (w.grade) h += '<section class="glass card gradecard g' + w.grade + '"><span class="grade">' + w.grade + '</span><div class="col grow" style="gap:3px"><span class="label">Note de la séance</span><span style="font-weight:600">' + esc(short ? 'Séance raccourcie.' : GRADE_TXT[w.grade]) + '</span><span class="small mut">' + esc(gradeWhy(w)) + '</span></div></section>';
   if (w.ghost) {
@@ -927,11 +935,11 @@ function sheetSummary(w, label, xpBefore, qNew, fNew) {
       + '<div class="duelbar"><i style="width:' + Math.round((g.won / g.total) * 100) + '%"></i><b style="width:' + Math.round((g.lost / g.total) * 100) + '%"></b></div>'
       + '<span class="small mut">Contre toi la dernière fois : ' + plural(g.won, 'série gagnée', 'séries gagnées') + ', ' + plural(g.lost, 'perdue', 'perdues') + (g.total - g.won - g.lost ? ', ' + (g.total - g.won - g.lost) + ' à égalité' : '') + '.</span></section>';
   }
-  if (fNew && fNew.length) {
+  if (!petit() && fNew && fNew.length) {
     h += '<section class="glass card col feat-new" style="gap:8px"><span class="label">' + plural(fNew.length, 'haut fait réussi', 'hauts faits réussis') + '</span>'
       + fNew.map((f) => '<div class="row between"><div class="col" style="gap:2px"><span class="h2">' + esc(f.label) + '</span><span class="small mut">Haut fait réussi · +100 XP' + (f.reward.skin ? ' et une couleur d’emblème' : '') + '</span></div></div>').join('') + '</section>';
   }
-  if (qNew.length) {
+  if (!petit() && qNew.length) {
     h += '<section class="glass card col" style="gap:8px"><span class="h2">' + plural(qNew.length, 'quête réussie', 'quêtes réussies') + '</span>'
       + qNew.map((q) => '<div class="row between" style="gap:10px"><span>' + esc(q.label) + '</span><span class="gold-text" style="font-weight:600;white-space:nowrap">+' + q.xp + ' XP</span></div>').join('') + '</section>';
   }
@@ -954,7 +962,7 @@ function sheetSummary(w, label, xpBefore, qNew, fNew) {
   requestAnimationFrame(tick);
   setTimeout(() => { if (el.isConnected) el.textContent = gained; const b = $('xp-bar'); if (b) b.style.width = Math.round((after.into / after.need) * 100) + '%'; }, 1000);
   if (recs.length) burst();
-  if (levelUp) setTimeout(() => levelUp_(after.tier, 'Ta saison du mois avance : ' + (TIERS - after.tier) + ' paliers avant la fin', 'Palier de saison'), 700);
+  if (levelUp && !petit()) setTimeout(() => levelUp_(after.tier, 'Ta saison du mois avance : ' + (TIERS - after.tier) + ' paliers avant la fin', 'Palier de saison'), 700);
 }
 
 // ---------- Repos, son, écran allumé ----------
@@ -1046,7 +1054,7 @@ export function renderRest() {
   }
   $('rest').innerHTML = '<div class="rest glass row' + (over ? ' end' : '') + '" data-over="' + over + '" data-big="false" style="gap:14px">'
     + '<svg role="img" aria-label="Repos" width="52" height="52" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="4"/>'
-    + '<circle id="rest-ring" cx="32" cy="32" r="27" fill="none" stroke="' + (over ? '#D8BD82' : '#8468E8') + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="' + offset + '" transform="rotate(-90 32 32)"/></svg>'
+    + '<circle id="rest-ring" cx="32" cy="32" r="27" fill="none" stroke="' + (over ? '#D8BD82' : '#FFB638') + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="' + offset + '" transform="rotate(-90 32 32)"/></svg>'
     + '<div class="col grow tap" data-act="rest-big" role="button" aria-label="Afficher le repos en grand" style="gap:0;min-width:0"><span class="label violet">' + (over ? 'Repos terminé' : 'Repos') + '</span><span class="num" id="rest-time" style="font-size:28px;line-height:1.1">' + (over ? 'C’est reparti' : clock(left)) + '</span>' + (nextTxt && !over ? '<span class="small mut" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Ensuite : ' + esc(nextTxt) + '</span>' : '') + '</div>'
     + (over ? '' : '<button type="button" class="pill sm glass rx" data-act="rest-less" aria-label="Moins 15 secondes">−15</button><button type="button" class="pill sm glass rx" data-act="rest-more" aria-label="Plus 15 secondes">+15</button>')
     + '<button type="button" class="pill sm glass" data-act="rest-skip">' + (over ? 'OK' : 'Passer') + '</button></div>';
@@ -1152,7 +1160,7 @@ Object.assign(ACTIONS, {
     const chip = a.view === 'focus' && a.idx === exIdx ? document.querySelectorAll('.chips .chip')[doneIdx] : document.querySelector('[data-act="goto"][data-i="' + exIdx + '"] .chip.done:last-of-type');
     const at = chip || document.querySelector('.chips') || document.getElementById('app');
     if (chip) chip.classList.add('pop');
-    xpFly(at, record ? '+35 XP' : '+10 XP');
+    if (!petit()) xpFly(at, record ? '+35 XP' : '+10 XP');
     // La barre du repos ne doit pas cacher le bouton « Valider » de la série suivante.
     setTimeout(() => {
       const v = document.querySelector('[data-act="validate"]'), rb = document.querySelector('.rest');

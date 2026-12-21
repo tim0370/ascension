@@ -228,21 +228,21 @@ async function shareBilan() {
   const g = c.getContext('2d');
   const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#2A1B6B'); bg.addColorStop(1, '#0D0A18');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  const glow = g.createRadialGradient(860, 200, 0, 860, 200, 700); glow.addColorStop(0, 'rgba(139,108,246,0.6)'); glow.addColorStop(1, 'rgba(139,108,246,0)');
+  const glow = g.createRadialGradient(860, 200, 0, 860, 200, 700); glow.addColorStop(0, 'rgba(255,182,56,0.6)'); glow.addColorStop(1, 'rgba(255,182,56,0)');
   g.fillStyle = glow; g.fillRect(0, 0, W, H);
   const gold = g.createLinearGradient(0, 300, 0, 520); gold.addColorStop(0, '#F4E6BC'); gold.addColorStop(1, '#B8913F');
   const text = (s, x, yy, font, color, align) => { g.font = font; g.fillStyle = color; g.textAlign = align || 'left'; g.fillText(s, x, yy); };
-  text('DRENGR', 80, 130, '600 34px "Barlow Condensed", sans-serif', '#C2B3FF');
-  text('Bilan de ' + MOIS[m] + ' ' + y, 80, 250, '700 76px "Barlow Condensed", sans-serif', '#F4F2F8');
-  text('+' + sp(t.xp) + ' XP', 80, 420, '700 130px "Barlow Condensed", sans-serif', gold);
+  text('DRENGR', 80, 130, '600 34px "Bricolage Grotesque", sans-serif', '#FFD271');
+  text('Bilan de ' + MOIS[m] + ' ' + y, 80, 250, '700 76px "Bricolage Grotesque", sans-serif', '#F4F2F8');
+  text('+' + sp(t.xp) + ' XP', 80, 420, '700 130px "Bricolage Grotesque", sans-serif', gold);
   const cells = [[String(t.days.size), 'jours actifs'], [tonnes(t.kg), 'soulevées'], [sp(t.pompes), 'pompes'], [sp(t.dips), 'dips'], [fr(t.km, 1) + ' km', 'courus'], [String(t.recs.length), 'records']];
   cells.forEach((cl, i) => {
     const x = 80 + (i % 2) * 470, yy = 600 + Math.floor(i / 2) * 210;
     g.fillStyle = 'rgba(255,255,255,0.06)'; g.beginPath(); g.roundRect(x, yy - 110, 440, 180, 32); g.fill();
-    text(cl[0], x + 36, yy, '700 72px "Barlow Condensed", sans-serif', '#F4F2F8');
-    text(cl[1], x + 36, yy + 46, '500 32px Barlow, sans-serif', '#A29DB0');
+    text(cl[0], x + 36, yy, '700 72px "Bricolage Grotesque", sans-serif', '#F4F2F8');
+    text(cl[1], x + 36, yy + 46, '500 32px "Bricolage Grotesque", sans-serif', '#A29DB0');
   });
-  text('Soit environ ' + equiv(t.kg), 80, 1250, '500 34px Barlow, sans-serif', '#C2B3FF');
+  text('Soit environ ' + equiv(t.kg), 80, 1250, '500 34px "Bricolage Grotesque", sans-serif', '#FFD271');
   const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
   const file = new File([blob], 'ascension-bilan-' + monthKey(y, m) + '.png', { type: 'image/png' });
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }

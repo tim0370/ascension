@@ -549,7 +549,7 @@ export function importHevy(text) {
 }
 
 // ---------- Sauvegarde complète ----------
-export function exportJson() { return JSON.stringify({ app: 'ascension', version: 1, exported: Date.now(), workouts: state.workouts, settings: state.settings, quests: state.quests, routines: state.routines, prefs: state.prefs, body: state.body, rankSeen: state.rankSeen, feats: state.feats, goals: state.goals, prog: state.prog, rankV: state.rankV, measures: state.measures, checkins: state.checkins, pains: state.pains, noDays: state.noDays, food: state.food, camp: state.camp, p30: state.p30, p30end: state.p30end, mch: state.mch, duels: state.duels, trash: state.trash }); }
+export function exportJson() { return JSON.stringify({ app: 'ascension', version: 1, exported: Date.now(), workouts: state.workouts, settings: state.settings, quests: state.quests, routines: state.routines, prefs: state.prefs, body: state.body, rankSeen: state.rankSeen, feats: state.feats, goals: state.goals, prog: state.prog, rankV: state.rankV, measures: state.measures, checkins: state.checkins, pains: state.pains, noDays: state.noDays, food: state.food, camp: state.camp, p30: state.p30, p30end: state.p30end, sou: state.sou, souend: state.souend, mch: state.mch, duels: state.duels, trash: state.trash }); }
 export function importJson(text) {
   const data = JSON.parse(text);
   if (!data || data.app !== 'ascension' || !Array.isArray(data.workouts)) throw new Error("Ce fichier n'est pas une sauvegarde de l'app.");
@@ -570,6 +570,8 @@ export function importJson(text) {
   if (data.noDays && typeof data.noDays === 'object') state.noDays = Object.assign({}, data.noDays, state.noDays);
   if (data.food && typeof data.food === 'object') state.food = Object.assign({}, data.food, state.food);
   if (data.p30 && !state.p30) state.p30 = data.p30;
+  if (data.sou && !state.sou) state.sou = data.sou;
+  if (Array.isArray(data.souend) && !(state.souend || []).length) state.souend = data.souend;
   if (Array.isArray(data.p30end) && !(state.p30end || []).length) state.p30end = data.p30end;
   if (data.camp && typeof data.camp === 'object') state.camp = Object.assign({}, data.camp, state.camp);
   if (data.mch && typeof data.mch === 'object') state.mch = Object.assign({}, data.mch, state.mch);
@@ -578,6 +580,13 @@ export function importJson(text) {
   save();
   return { added };
 }
+
+// Le tri du 21/12/2026 (« petite app parfaite ») : coach, saison, quêtes, campagne, ombre, duels, défi du mois, figures,
+// hauts faits, bilan du matin, fonds, chronos, mensurations et analyse sont mis de côté, pas effacés.
+// Le mode simple (sans programme, sa sœur) garde tout comme avant. Mettre « false » ici remet tout.
+export const petit = () => !state.settings.noProg;
+// Les actions mises de côté : retirées du menu, de la recherche, du guide.
+export const COTE = new Set(['coach', 'ia-open', 'season', 'quests', 'camp-all', 'boss', 'duels', 'mch', 'paliers', 'feats', 'checkin', 'forme', 'chrono2', 'measures', 'analyse', 'home-edit', 'lundi', 'level', 'defis', 'profile', 'body']);
 
 // ---------- Objectif de la semaine ----------
 // En vacances (settings.vac = date de fin) : 3 séances suffisent pour garder la flamme.

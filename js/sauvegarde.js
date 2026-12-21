@@ -2,6 +2,7 @@
 // (le même que les notifications et Strava). Elle est chiffrée DANS le téléphone avant l'envoi.
 // Le code de sauvegarde (ASC-XXXX-XXXX-XXXX-XXXX) donne à la fois l'adresse de la boîte et la clé :
 // sans lui, la copie est illisible, et sans lui on ne peut pas la récupérer. Les photos de suivi n'y sont pas (son choix).
+import { apresIntro } from './soleil.js';
 import { state, save, replaceState } from './store.js';
 import { $, esc, ACTIONS, sheet, closeSheet, toast, copyText } from './ui.js';
 
@@ -184,5 +185,5 @@ Object.assign(ACTIONS, {
 });
 
 // À l'ouverture (après les autres vérifications) et à chaque retour dans l'app.
-setTimeout(start, 4000);
+apresIntro(() => setTimeout(start, 2000));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });

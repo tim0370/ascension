@@ -10,7 +10,7 @@ export const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
 export const toNum = (v) => parseFloat(String(v).replace(',', '.')) || 0;
 
 // Numéro de version affiché dans les réglages. À augmenter avec VERSION dans sw.js et NEWS dans data.js.
-export const VERSION = 94;
+export const VERSION = 95;
 
 // État de l'interface (pas enregistré). hFilter = filtre de l'historique. edit = brouillon en cours ; pick = à quoi sert le choix d'exercice.
 export const ui = { tab: 'home', historyLimit: 40, pickerQuery: '', enter: true, edit: null, pick: null, hQuery: '' };
@@ -56,7 +56,7 @@ export const ICON = {
   run: svg('<circle cx="15" cy="5" r="2"/><path d="M5 21l3-5 4 1.500 1-5.500-4-1-2.500 3M13 12l3 2 3-1M12 17.500l2 3.500"/>'),
   cam: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>'),
   save: svg('<path d="M12 4v10M8 10l4 4 4-4M5 19h14"/>'),
-  shield: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.8 4.5 5.6v5.6c0 4.7 3.1 8.6 7.5 10 4.4-1.4 7.5-5.3 7.5-10V5.6z" fill="rgba(132,104,232,0.28)" stroke="#B6A4FF" stroke-width="1.6" stroke-linejoin="round"/><path d="m8.6 12 2.4 2.4 4.6-4.8" fill="none" stroke="#E4DCFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  shield: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.8 4.5 5.6v5.6c0 4.7 3.1 8.6 7.5 10 4.4-1.4 7.5-5.3 7.5-10V5.6z" fill="rgba(255,182,56,0.28)" stroke="#FFD271" stroke-width="1.6" stroke-linejoin="round"/><path d="m8.6 12 2.4 2.4 4.6-4.8" fill="none" stroke="#E4DCFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   flame: '<svg aria-hidden="true" viewBox="0 0 24 24"><defs><linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD27A"/><stop offset="0.6" stop-color="#FF8A3D"/><stop offset="1" stop-color="#FF4D4D"/></linearGradient></defs><path d="M12 2.5c.6 3.2 4.8 5.6 4.8 10.4A4.8 4.8 0 0 1 12 21.5 4.8 4.8 0 0 1 7.2 16.7c0-2.3 1.1-3.6 2.3-4.9.2 1.4.9 2.4 2 2.8-.6-3.9.2-8 .5-12.1z" fill="url(#fl)"/><path d="M12 13.5c.4 1.6 2.2 2.5 2.2 4.4a2.2 2.2 0 0 1-4.4 0c0-1.5 1.3-2.4 2.2-4.4z" fill="#FFE9B8"/></svg>',
   medal: svg('<path d="M8 3h8l-2 6h-4z"/><circle cx="12" cy="15" r="5.5"/><path d="M12 12.5l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z" fill="currentColor" stroke="none"/>'),
   bolt: svg('<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'),
@@ -77,7 +77,7 @@ export function rankSvg(letter, small, k, cls) {
   return '<svg class="' + (cls || 'rank') + '" role="img" aria-label="Rang ' + letter + '" viewBox="0 0 72 80"' + (small ? ' style="width:34px;height:38px"' : '') + '>' + goldDef(id, k)
     + '<polygon points="36,3 68,21 68,59 36,77 4,59 4,21" fill="rgba(13,10,24,0.7)" stroke="url(#' + id + ')" stroke-width="' + (small ? 4 : 2.5) + '"/>'
     + (small ? '' : '<polygon points="36,11 61,25 61,55 36,69 11,55 11,25" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>')
-    + '<text x="36" y="' + (small ? 53 : 50) + '" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-size="' + (small ? 38 : 30) + '" font-weight="700" fill="url(#' + id + ')">' + letter + '</text></svg>';
+    + '<text x="36" y="' + (small ? 53 : 50) + '" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-size="' + (small ? 38 : 30) + '" font-weight="700" fill="url(#' + id + ')">' + letter + '</text></svg>';
 }
 
 // Emblème de l'accueil : le badge de rang entouré d'un anneau qui montre l'avancée vers le niveau suivant.
@@ -85,19 +85,19 @@ export function emblem(letter, ratio) {
   const C = 2 * Math.PI * 76;
   return '<svg class="emblem" role="img" aria-label="Rang ' + letter + ', ' + Math.round(ratio * 100) + ' pour cent du niveau" viewBox="0 0 168 168">'
     + goldDef('gold2').replace('</defs>', '')
-    + '<linearGradient id="vio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B9A8F5"/><stop offset="1" stop-color="#6F55D8"/></linearGradient></defs>'
+    + '<linearGradient id="vio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD271"/><stop offset="1" stop-color="#F08A3C"/></linearGradient></defs>'
     + '<circle cx="84" cy="84" r="76" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="5"/>'
     + '<circle class="arc" cx="84" cy="84" r="76" fill="none" stroke="url(#vio)" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - ratio)).toFixed(1) + '" transform="rotate(-90 84 84)"/>'
     + '<polygon points="84,26 134,55 134,113 84,142 34,113 34,55" fill="rgba(10,9,15,0.6)" stroke="url(#gold2)" stroke-width="2.5"/>'
     + '<polygon points="84,38 124,61 124,107 84,130 44,107 44,61" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>'
-    + '<text x="84" y="104" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-size="56" font-weight="700" fill="url(#gold2)">' + letter + '</text></svg>';
+    + '<text x="84" y="104" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-size="56" font-weight="700" fill="url(#gold2)">' + letter + '</text></svg>';
 }
 
 // Anneau de progression avec un texte au centre (tuiles de l'accueil).
 export function ring(ratio, label, gold) {
   const C = 2 * Math.PI * 30;
   return '<div class="ring"><svg aria-hidden="true" viewBox="0 0 72 72"><circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="6"/>'
-    + '<circle cx="36" cy="36" r="30" fill="none" stroke="' + (gold ? '#D8BD82' : '#8468E8') + '" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - Math.max(0, Math.min(1, ratio)))).toFixed(1) + '" transform="rotate(-90 36 36)"/></svg>'
+    + '<circle cx="36" cy="36" r="30" fill="none" stroke="' + (gold ? '#D8BD82' : '#FFB638') + '" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - Math.max(0, Math.min(1, ratio)))).toFixed(1) + '" transform="rotate(-90 36 36)"/></svg>'
     + '<span class="num">' + label + '</span></div>';
 }
 
@@ -255,9 +255,9 @@ export function chartSvg(values, unit) {
   const pts = values.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1));
   const show = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
   return '<svg role="img" aria-label="Évolution sur ' + n + ' relevés" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto">'
-    + '<defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(132,104,232,0.32)"/><stop offset="1" stop-color="rgba(132,104,232,0)"/></linearGradient></defs>'
+    + '<defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,182,56,0.32)"/><stop offset="1" stop-color="rgba(255,182,56,0)"/></linearGradient></defs>'
     + '<polygon points="8,' + (H - 14) + ' ' + pts.join(' ') + ' ' + (W - 8) + ',' + (H - 14) + '" fill="url(#area)"/>'
-    + '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#8468E8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#FFB638" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'
     + '<circle cx="' + x(n - 1).toFixed(1) + '" cy="' + y(values[n - 1]).toFixed(1) + '" r="5" fill="#D8BD82"/></svg>'
     + '<div class="row between small mut"><span>Plus bas : ' + show(min) + unit + '</span><span>Plus haut : ' + show(max) + unit + '</span></div>';
 }

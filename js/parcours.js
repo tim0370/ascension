@@ -1,6 +1,6 @@
 // Mon parcours : la frise de tes grands moments, recalculée depuis l'historique.
 // Première séance, 10e, 50e, 100e séance, niveaux, paliers de pompes et de dips, courses, hauts faits, objectifs, médailles.
-import { state, xpOf, levelInfo, exoName, fr } from './store.js';
+import { petit, state, xpOf, levelInfo, exoName, fr } from './store.js';
 import { EXOS } from './data.js';
 import { esc, plural, ACTIONS, ICON, sheet } from './ui.js';
 import { FEATS } from './quetes.js';
@@ -50,7 +50,7 @@ export function milestones() {
     }
     xp += xpOf(w);
     const L = Math.floor(xp / 5000);
-    if (L > lvl && L > 0) ev.push({ t: w.start, kind: 'level', title: (L * 5000).toLocaleString('fr-FR') + ' XP', text: 'gagnés en séance depuis le début' });
+    if (!petit() && L > lvl && L > 0) ev.push({ t: w.start, kind: 'level', title: (L * 5000).toLocaleString('fr-FR') + ' XP', text: 'gagnés en séance depuis le début' });
     lvl = L;
   }
   for (const f of FEATS) { const t = (state.feats || {})[f.id]; if (typeof t === 'number') ev.push({ t, kind: 'feat', title: 'Haut fait : ' + f.label, text: f.desc }); }

@@ -908,6 +908,13 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 95, items: [
+    'Nouvel accueil : le soleil est ton bouton. Garde le doigt dessus et la séance commence. Jour de repos ou séance faite, il est couché et t’annonce la suite.',
+    'Souplesse : 30 jours d’étirements guidés avec la voix, environ 10 minutes par jour, et 4 mesures au début et à la fin pour voir ce que tu gagnes.',
+    'Nouvelles couleurs et nouvelle écriture dans toute l’app, comme l’icône.',
+    'Avec le programme, l’app garde l’essentiel : séance, 30 jours, progrès, courses. Le reste est rangé, rien n’est effacé. Les courses sont dans Progrès.',
+    'Animation du début plus courte et plus légère.',
+  ] },
   { v: 94, items: [
     'Record battu : il s’affiche enfin en grand, avec ton ancien score et ce que tu as gagné. Pareil pour ton 5 km et ton 10 km quand la course arrive de Strava.',
     'Les courses comptées deux fois (Hevy et Strava) ne le sont plus, et celles qui avaient une durée fausse sont réparées.',

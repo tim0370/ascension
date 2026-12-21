@@ -69,7 +69,7 @@ export function routeSvg(path) {
   return '<svg class="route" viewBox="0 0 320 220" role="img" aria-label="Tracé de la course"><defs><filter id="rglow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter></defs>'
     + '<polyline points="' + line + '" fill="none" stroke="var(--violet)" stroke-opacity="0.55" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" filter="url(#rglow)"/>'
     + '<polyline points="' + line + '" fill="none" stroke="#D9CFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="100" class="rline"/>'
-    + '<circle cx="' + a[0] + '" cy="' + a[1] + '" r="6" fill="#3FD69B" stroke="#0E0E12" stroke-width="2"/><circle cx="' + b[0] + '" cy="' + b[1] + '" r="6" fill="#E3C47F" stroke="#0E0E12" stroke-width="2"/></svg>';
+    + '<circle cx="' + a[0] + '" cy="' + a[1] + '" r="6" fill="#3FD69B" stroke="#0D0520" stroke-width="2"/><circle cx="' + b[0] + '" cy="' + b[1] + '" r="6" fill="#E3C47F" stroke="#0D0520" stroke-width="2"/></svg>';
 }
 // Petite vignette carrée d'un tracé (listes).
 function thumb(path) {

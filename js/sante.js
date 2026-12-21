@@ -3,6 +3,7 @@
 // et les envoie au programme Cloudflare (/sante?id=…), qui envoie aussi le rappel « bilan du matin ».
 // L'app relit ces envois à l'ouverture (/sante/lire). Sans montre : sommeil estimé par l'iPhone, pas de pouls.
 // settings.sante = { id, got (dernier envoi reçu), day: { k, at, bed, wake, pas } }.
+import { apresIntro } from './soleil.js';
 import { state, save } from './store.js';
 import { $, esc, ACTIONS, sheet, toast, copyText } from './ui.js';
 
@@ -120,5 +121,5 @@ Object.assign(ACTIONS, {
 });
 
 // À l'ouverture et à chaque retour dans l'app.
-setTimeout(() => santeSync(), 1500);
+apresIntro(() => setTimeout(() => santeSync(), 900));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) santeSync(); });

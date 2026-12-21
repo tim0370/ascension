@@ -5,19 +5,20 @@
 
 const IMG = 'img/demarrage/';
 // Moments, en millisecondes
-const LAME = 1250, COUP = 1620, FIN = 3700;
+// v95 : plus courte (2,5 s au lieu de 3,7) et plus légère : la couche « multiply » plein écran, recalculée à chaque image, est remplacée par un simple voile.
+const LAME = 800, COUP = 1060, FIN = 2500;
 // Scène : x de -512 à 512, y de -900 à 1100 (unités de l'icône)
 const R = 265, SY = 35, CY = 23, ROT = -24, GLI = 62, ECART = 10;
 const TOUCHERS = ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'click', 'contextmenu'];
 const VITE = 'cubic-bezier(.12,.9,.2,1)';
 
-const CSS = '#intro{position:fixed;inset:0;z-index:9999;background:#0E0E12;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none;-webkit-user-select:none;user-select:none;overflow:hidden}'
+const CSS = '#intro{position:fixed;inset:0;z-index:9999;background:#0D0520;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none;-webkit-user-select:none;user-select:none;overflow:hidden}'
   + '#intro .sc{position:absolute;left:0;top:0;width:1024px;height:2000px;transform-origin:0 0}'
   + '#intro .sc>*{position:absolute;left:0;top:0;width:1024px;height:2000px;display:block;pointer-events:none}'
   + '#intro .voile{position:absolute;inset:0;pointer-events:none}'
   + '#intro canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}'
-  + '#intro .ititre{position:absolute;left:0;right:0;text-align:center;font:700 52px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:12px;text-indent:12px;color:#FFF8E6;text-transform:uppercase}'
-  + '#intro .irang{position:absolute;left:0;right:0;text-align:center;font:600 16px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:4px;text-indent:4px;text-transform:uppercase;color:#FFC86A}'
+  + '#intro .ititre{position:absolute;left:0;right:0;text-align:center;font:800 58px/1 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-2.4px;color:#FFF6E3}'
+  + '#intro .irang{position:absolute;left:0;right:0;text-align:center;font:600 18px/1 "Bricolage Grotesque",system-ui,sans-serif;color:#FFD271}'
   + '#intro .iskip{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;color:rgba(255,255,255,.35)}'
   + '#intro.out{transition:opacity .45s ease;opacity:0}#intro.fast{transition-duration:.2s}';
 
@@ -44,7 +45,12 @@ function soleilSvg() {
     + '<g ' + COUPE + '><g id="mh">' + moitie('ih', true) + '</g><g id="mb">' + moitie('ib', false) + '</g></g></svg>';
 }
 
+// Ce qui doit attendre la fin de l'animation (synchros, mise à jour) : tout de suite s'il n'y en a pas.
+let enCours = null;
+export const apresIntro = (fn) => setTimeout(() => { if (enCours) enCours.then(fn); else fn(); }, 0);
+
 export function intro(opts = {}) {
+  let libre; enCours = new Promise((r) => { libre = r; });
   const old = document.getElementById('intro'); if (old) old.remove();
   const box = document.createElement('div'); box.id = 'intro'; box.setAttribute('aria-hidden', 'true');
   const st = document.createElement('style'); st.textContent = CSS; box.appendChild(st);
@@ -57,7 +63,7 @@ export function intro(opts = {}) {
     timers.forEach(clearTimeout);
     if (fast) box.classList.add('fast');
     box.classList.add('out');
-    setTimeout(() => { cancelAnimationFrame(raf); box.remove(); setTimeout(() => TOUCHERS.forEach((t) => window.removeEventListener(t, bouclier, true)), fast ? 250 : 100); }, fast ? 240 : 500);
+    setTimeout(() => { cancelAnimationFrame(raf); box.remove(); libre(); enCours = null; setTimeout(() => TOUCHERS.forEach((t) => window.removeEventListener(t, bouclier, true)), fast ? 250 : 100); }, fast ? 240 : 500);
   };
   // Rien ne passe au travers : tant que l'animation est là (et un court instant après), l'app dessous ne reçoit aucun toucher.
   // On ferme quand le doigt se lève, pas quand il se pose : sinon la fin du toucher arrivait sur le bouton du dessous.
@@ -78,7 +84,7 @@ export function intro(opts = {}) {
     sc.appendChild(ciel);
     sc.insertAdjacentHTML('beforeend', soleilSvg());
     sc.append(nuages, collines);
-    sc.insertAdjacentHTML('beforeend', '<div class="nuit" style="mix-blend-mode:multiply;background:#fff"></div>'
+    sc.insertAdjacentHTML('beforeend', '<div class="nuit" style="background:#14042E"></div>'
       + '<svg class="lam" ' + VB + '><defs><radialGradient id="ilg"><stop offset="0" stop-color="#FFFBE8"/><stop offset=".4" stop-color="#FFF1C4" stop-opacity=".7"/><stop offset="1" stop-color="#FFE0A0" stop-opacity="0"/></radialGradient>'
       + '<radialGradient id="ilb"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#FFE7A8" stop-opacity=".7"/><stop offset="1" stop-color="#FF9A4A" stop-opacity="0"/></radialGradient></defs>'
       + '<g ' + COUPE + '><ellipse id="ieclat" rx="620" ry="150" fill="url(#ilb)" opacity="0"/>'
@@ -91,14 +97,14 @@ export function intro(opts = {}) {
     // 1. Le soleil se lève, la lumière arrive, les nuages avancent doucement.
     const nuit = q('.nuit');
     an(monde, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); // part exactement du fond de l'app, sans saut
-    an(nuit, [{ backgroundColor: '#000000' }, { backgroundColor: '#5A24D8', offset: .4 }, { backgroundColor: '#FFFFFF' }], { duration: 1000 }); // multiplié : le blanc ne change rien
-    an(q('.sol'), [{ transform: 'translateY(150px)' }, { transform: 'none' }], { duration: 1150, easing: 'cubic-bezier(.2,.7,.25,1)' });
+    an(nuit, [{ opacity: .94 }, { opacity: 0 }], { duration: 760, easing: 'ease-out' });
+    an(q('.sol'), [{ transform: 'translateY(150px)' }, { transform: 'none' }], { duration: 780, easing: 'cubic-bezier(.2,.7,.25,1)' });
     an(nuages, [{ transform: 'translateX(-26px)' }, { transform: 'none' }], { duration: FIN, easing: 'cubic-bezier(.3,.5,.4,1)' });
 
     // 2. La lame passe (90 ms), tout devient sombre et se fige.
     const fil = q('#ifil');
     an(fil, [{ opacity: 1, transform: 'translateX(-1300px)' }, { opacity: 1, transform: 'none' }], { duration: 110, delay: LAME, fill: 'forwards', easing: 'cubic-bezier(.3,0,.2,1)' });
-    an(nuit, [{ backgroundColor: '#FFFFFF' }, { backgroundColor: '#4A18C8', offset: .22 }, { backgroundColor: '#3A10A8', offset: .97 }, { backgroundColor: '#FFFFFF' }], { duration: COUP - LAME, delay: LAME, fill: 'forwards' });
+    an(nuit, [{ opacity: 0 }, { opacity: .74, offset: .3 }, { opacity: .8, offset: .96 }, { opacity: 0 }], { duration: COUP - LAME, delay: LAME, fill: 'forwards' });
 
     // 3. Le coup : les moitiés glissent, la fente s'ouvre, éclat et secousse.
     an(q('#mh'), [{ transform: 'none' }, { transform: 'translate(' + GLI + 'px,' + -ECART + 'px)' }], { duration: 900, delay: COUP, easing: VITE });
@@ -113,8 +119,8 @@ export function intro(opts = {}) {
     // 4. Le nom, dans l'ombre des collines.
     const ty = Math.min(H - 150, Y0 + (900 + 470) * k);
     const mot = (cl, t, top, delay) => { const d = document.createElement('div'); d.className = cl; d.textContent = t; d.style.top = top + 'px'; box.appendChild(d); an(d, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay, easing: 'cubic-bezier(.2,.7,.3,1)' }); };
-    mot('ititre', 'Drengr', ty, COUP + 380);
-    if (opts.name) mot('irang', opts.name, ty + 66, COUP + 620);
+    mot('ititre', 'Drengr', ty, COUP + 260);
+    if (opts.name) mot('irang', opts.name, ty + 66, COUP + 420);
     const skip = document.createElement('div'); skip.className = 'iskip'; skip.textContent = 'Toucher pour passer'; box.appendChild(skip);
     an(skip, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 700 });
 

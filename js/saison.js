@@ -64,7 +64,7 @@ export function medalSvg(kind, size) {
   const [a, b, c] = MEDAL[kind];
   const id = 'md' + kind;
   return '<svg aria-hidden="true" viewBox="0 0 40 48" width="' + (size || 40) + '" height="' + Math.round((size || 40) * 1.2) + '"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="0.55" stop-color="' + b + '"/><stop offset="1" stop-color="' + c + '"/></linearGradient></defs>'
-    + '<path d="M12 2h7l-4 14h-7zM28 2h-7l4 14h7z" fill="#5B3FC4"/><path d="M19 2h2l-1 6z" fill="#8468E8"/>'
+    + '<path d="M12 2h7l-4 14h-7zM28 2h-7l4 14h7z" fill="#5B3FC4"/><path d="M19 2h2l-1 6z" fill="#FFB638"/>'
     + '<circle cx="20" cy="30" r="15" fill="url(#' + id + ')" stroke="' + c + '" stroke-width="1.5"/><circle cx="20" cy="30" r="10.5" fill="none" stroke="' + a + '" stroke-opacity="0.7" stroke-width="1"/>'
     + '<path d="M20 23.5l2 4.1 4.5.6-3.3 3.1.8 4.5-4-2.2-4 2.2.8-4.5-3.3-3.1 4.5-.6z" fill="' + a + '"/></svg>';
 }

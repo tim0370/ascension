@@ -3,7 +3,7 @@
 import {
   state, save, exoName, sorted, runs, xpOf, totalXp, levelInfo, weekStreak,
   fr, dur, clock, pace, dateFr, setText, workoutText, importHevy, exportJson, importJson,
-  weekDays, totals, xpBreakdown, weekQuest, weekGoal, routines, isHevy, unknownExos, renameExo, guessExo, isBand,
+  weekDays, totals, xpBreakdown, weekQuest, weekGoal, routines, petit, COTE, isHevy, unknownExos, renameExo, guessExo, isBand,
 } from './store.js';
 import { NEWS, EXOS, AKA } from './data.js';
 import { rankInfo, heat, bodyLog, addWeight } from './stats.js';
@@ -28,13 +28,14 @@ import './chrono.js';
 import './retour.js';
 import { coachCard } from './coach.js';
 import { initFan } from './fan.js';
-import { intro } from './soleil.js';
+import { intro, apresIntro } from './soleil.js';
+import { accueil } from './accueil.js';
 import './pc.js';
 import { applyBg, bgThumb, FONDS, setBgInfo } from './fond.js';
 import './parcours.js';
 import { seasonCard, celebrateSeason, sheetSeason, seasonImage, season } from './saison.js';
 import { checkGoals, celebrateGoals, goalRow } from './objectifs.js';
-import { enablePush, disablePush, initPush, pushOn, notifHour, resync, KINDS as NKINDS } from './notif.js';
+import { enablePush, disablePush, initPush, pushOn, notifHour, resync, kindVisible, KINDS as NKINDS } from './notif.js';
 import { viewProgress, hevyCard, rankTeaser, checkRankUp, photoDue, loadPhotos, onPhotoDate, radarSvg } from './progress.js';
 import { routeSvg, runDetailHtml, viewCourse } from './course.js';
 import { stravaOn } from './strava.js';
@@ -98,6 +99,8 @@ function weekBlock(wq) {
 }
 
 function viewHome() {
+  if (petit()) return homeSoir();
+  document.body.classList.remove('couche');
   const has = state.workouts.length > 0;
   const quests = has ? dailyQuests() : []; // avant le calcul d'XP : une quête réussie rapporte tout de suite
   const fx = feats(); // hauts faits (et ceux qui viennent d'être réussis)
@@ -177,6 +180,25 @@ function viewHome() {
   if (!state.installed) { state.installed = Date.now(); save(); }
   if (masc) { try { return top + homeCoach(h); } catch (e) { console.error(e); } }
   return top + h;
+}
+
+// v95 : l'accueil « Couchant » (accueil.js). Dessous, seulement ce qui demande une action.
+function homeSoir() {
+  feats(); // les calculs gardés dans les données continuent en silence (rien n'est perdu si on remet ces parties un jour)
+  celebrateGoals(checkGoals());
+  let h = '';
+  if (!state.active) {
+    if (!state.settings.modeSet && state.workouts.length < 30) h += modeCard();
+    h += painCard();
+    if (state.workouts.length < 40) h += hevyCard();
+    if (!cloudFresh() && state.workouts.length >= 5 && Date.now() - (state.lastExport || state.installed || 0) > 7 * DAY && Date.now() > (state.settings.backupSnooze || 0)) {
+      h += '<section class="glass card col" style="gap:12px"><span class="h2">Sauvegarde tes progrès</span><span class="small mut">Tes ' + state.workouts.length + ' séances ne sont que dans ce téléphone.</span><div class="row"><button type="button" class="pill glass" data-act="backup-later">Plus tard</button><button type="button" class="pill gold-btn grow" data-act="export">Sauvegarder</button></div></section>';
+    }
+  }
+  if (!state.installed) { state.installed = Date.now(); save(); }
+  const r = accueil(h);
+  document.body.classList.toggle('couche', r.couche);
+  return r.html;
 }
 
 // v87 : mode simple (sans programme, pour sa sœur) : ses routines en premier, sa semaine, sa dernière séance,
@@ -309,9 +331,33 @@ const GUIDE = [
     ['', 'Sous-onglets', 'Progrès (Rang, Corps, Records) et Défis (Jour, Semaine, Mois, Collection) n’affichent qu’une partie à la fois : touche un nom en haut pour changer. En haut des Réglages, touche un nom pour aller à ce groupe.'],
   ]],
 ];
+// v95 : le guide après le tri, court.
+const GUIDE_PETIT = [
+  ['Chaque jour', [
+    ['', 'Le soleil', 'Garde le doigt dessus : la séance du jour commence. S’il est couché, c’est repos ou c’est déjà fait. Touche la liste dessous pour voir la séance en détail, la raccourcir ou l’alléger.'],
+    ['', 'Le bouton rond', 'Un toucher ramène à l’accueil, puis ouvre l’onglet Séance. Garde le doigt dessus : un éventail s’ouvre, glisse sur un choix et lâche.'],
+    ['p30', 'Défi de 30 jours', 'Un but précis, 10 à 15 minutes par jour. Test au jour 1, ajustement aux jours 10 et 20, test final au jour 30.'],
+    ['souplesse', 'Souplesse', '30 jours d’étirements guidés avec la voix, 10 minutes par jour, et 4 mesures au début et à la fin.'],
+  ]],
+  ['Pendant la séance', [
+    ['', 'Tes séries', 'L’objectif et ton résultat de la dernière fois sont affichés. Touche un nombre, puis Valider : le repos part tout seul.'],
+    ['', 'Changer la séance', 'Appuie longtemps sur un exercice pour le déplacer. Le bouton à trois points le remplace, le retire ou change son repos.'],
+    ['pain', 'J’ai mal', 'Épaules, poignets, genoux… pendant 7 jours, tes séances évitent les exercices qui sollicitent la zone.'],
+  ]],
+  ['Régler', [
+    ['plan', 'Ta semaine', 'Tes jours possibles et le mode vacances. Le plan se refait tout seul si tu rates un jour.'],
+    ['routines', 'Mes routines', 'Tes listes d’exercices à toi, et la séance libre.'],
+    ['exos', 'Exercices', 'Tous les exercices avec leur animation, les erreurs à éviter et tes chiffres.'],
+  ]],
+  ['Suivre', [
+    ['rank', 'Ton rang', 'Force, explosivité, vitesse, endurance, maîtrise : de E à Z, d’après tes meilleures performances.'],
+    ['run', 'Tes courses', 'Elles arrivent de Strava toutes seules, avec tes records et tes parcours.'],
+    ['cloud-open', 'Sauvegarde automatique', 'Une copie chiffrée par jour. Avec ton code, tu retrouves tout sur un autre téléphone.'],
+  ]],
+];
 function sheetGuide() {
   let h = '<div class="col" style="gap:4px"><span class="label violet">Guide</span><h1 class="h1">Tout ce que fait Drengr</h1><span class="small mut">Touche une ligne pour l’ouvrir. Tout marche sans internet, et tes données restent dans ton téléphone.</span></div>';
-  for (const [title, items] of GUIDE) {
+  for (const [title, items] of petit() ? GUIDE_PETIT : GUIDE) {
     h += '<span class="label">' + title + '</span><div class="list">' + items.map(([act, name, txt]) => '<' + (act ? 'button type="button" data-act="' + act + '"' : 'div') + ' class="item"><div class="col grow" style="gap:2px"><span style="font-weight:600">' + name + '</span><span class="small mut">' + txt + '</span></div>' + (act ? ICON.chev : '') + '</' + (act ? 'button' : 'div') + '>').join('') + '</div>';
   }
   sheet(h + closeBtn, 1, 'full');
@@ -398,7 +444,7 @@ function sheetFlame() {
     + '<section class="glass card col" style="gap:10px"><div class="row between"><span class="label violet">Boucliers</span><span class="small mut">' + st.shields + ' sur ' + SHIELD_MAX + '</span></div>'
     + '<div class="row" style="gap:10px">' + Array.from({ length: SHIELD_MAX }, (_, i) => '<span class="shieldslot' + (i < st.shields ? ' on' : '') + '">' + ICON.shield + '</span>').join('') + '</div>'
     + '<span class="small mut">' + (st.shields >= SHIELD_MAX ? 'Réserve pleine. Un bouclier sauve tout seul une semaine ratée.' : 'Prochain bouclier dans ' + plural(st.next, 'semaine', 'semaines') + ' réussie' + (st.next > 1 ? 's' : '') + '.') + '</span>'
-    + (st.saved ? '<span class="small" style="color:var(--violet2, #B6A4FF)">Tes boucliers ont déjà sauvé ' + plural(st.saved, 'semaine', 'semaines') + ' de cette flamme.</span>' : '') + '</section>'
+    + (st.saved ? '<span class="small" style="color:var(--violet2, #FFD271)">Tes boucliers ont déjà sauvé ' + plural(st.saved, 'semaine', 'semaines') + ' de cette flamme.</span>' : '') + '</section>'
     + '<span class="small mut">Une semaine compte quand tu fais ton objectif (' + plural(st.goal, 'séance', 'séances') + ', réglable dans les Réglages). Séances, courses et re-tests comptent ; ton ombre et les pompes du jour non. La semaine en cours ne casse jamais ta flamme avant dimanche soir. Toutes les ' + SHIELD_EVERY + ' semaines réussies, tu gagnes un bouclier (2 au plus). Hauts faits : 4 semaines, puis 12.</span>';
   sheet(h + closeBtn);
 }
@@ -560,20 +606,20 @@ function sheetSettings() {
     srow('set-sub', 'dumbbell', 'Façon de t’entraîner', esc({ full: 'Programme complet', debutant: 'Débutant', libre: 'Sans programme' }[modeNow()]), ' data-k="mode"'),
     srow('set-sub', 'calendar', 'Objectif par semaine', plural(weekGoal(), 'séance', 'séances'), ' data-k="goal"'),
     srow('set-sub', 'timer', 'Repos par défaut', clock(rest), ' data-k="rest"'),
-    srow('sante-open', 'heart', 'Apple Santé', santeOn() ? 'relié' : 'non relié', ' data-l2="1"'),
+    petit() ? '' : srow('sante-open', 'heart', 'Apple Santé', santeOn() ? 'relié' : 'non relié', ' data-l2="1"'),
     srow('strava-open', 'run', 'Strava', stravaOn() ? 'relié' : (state.settings.strava && state.settings.strava.lost ? 'à relier' : 'non relié'), ' data-l2="1"'),
-    srow('ia-open', 'bolt', 'Petite IA du coach', { ready: 'prête', dl: iaState().pct + ' %', load: '…', error: 'à refaire' }[iaState().st] || (iaWanted() ? 'activée' : 'à télécharger'), ' data-l2="1"'),
-    srow('home-edit', 'home', 'Cartes de l’accueil'),
-    srow('set-sub', 'star', 'Fond d’écran', esc((FONDS.find((f) => f[0] === (state.settings.bg || '')) || FONDS[0])[1]), ' data-k="bg"'),
+    petit() ? '' : srow('ia-open', 'bolt', 'Petite IA du coach', { ready: 'prête', dl: iaState().pct + ' %', load: '…', error: 'à refaire' }[iaState().st] || (iaWanted() ? 'activée' : 'à télécharger'), ' data-l2="1"'),
+    petit() ? '' : srow('home-edit', 'home', 'Cartes de l’accueil'),
+    petit() ? '' : srow('set-sub', 'star', 'Fond d’écran', esc((FONDS.find((f) => f[0] === (state.settings.bg || '')) || FONDS[0])[1]), ' data-k="bg"'),
     stog('toggle-textbig', 'book', 'Texte plus grand', !!state.settings.textBig, 'Tous les textes un peu plus gros'),
     stog('toggle-light', 'star', 'Mode clair', !!state.settings.light, 'Fond clair, pratique en plein soleil'),
     ...(navigator.vibrate ? [stog('toggle-haptics', 'bell', 'Vibrations', state.settings.haptics !== false, 'Une petite vibration à chaque série validée et à chaque record')] : []),
-    stog('toggle-zen', 'dumbbell', 'Séance épurée', !!state.settings.zen, 'Cache l’XP et le fantôme pendant la séance : juste tes séries'),
-  ]);
+    stog('toggle-zen', 'dumbbell', 'Séance épurée', !!state.settings.zen, petit() ? 'Cache ton résultat de la dernière fois : juste tes séries' : 'Cache l’XP et le fantôme pendant la séance : juste tes séries'),
+  ].filter(Boolean));
   h += sgroup('Son et voix', [
     stog('toggle-sound', 'sound', 'Bip de fin de repos', state.settings.sound !== false),
     stog('toggle-silent', 'sound', 'Bip discret', state.settings.soundSilent === false, 'Garde ta musique, mais ne sonne plus en mode silencieux'),
-    stog('toggle-voice', 'voice', 'Voix du coach', !!state.settings.voiceCoach, 'Annonce la série suivante à la fin du repos'),
+    stog('toggle-voice', 'voice', petit() ? 'Voix pendant la séance' : 'Voix du coach', !!state.settings.voiceCoach, 'Annonce la série suivante à la fin du repos'),
     srow('test-sound', 'sound', 'Tester le son'),
   ]);
   h += sgroup('Notifications', pushOn()
@@ -583,7 +629,7 @@ function sheetSettings() {
   h += sgroup('Profil', [
     '<label class="srow"><span class="mico">' + ICON.user + '</span><span class="grow mt">Âge</span><input id="set-age" class="sin" inputmode="numeric" placeholder="—" aria-label="Ton âge" value="' + (state.settings.age || '') + '"><span class="sv">ans</span></label>',
     srow('body', 'scale', 'Poids', kg),
-    srow('profile', 'medal', 'Rang, XP et emblème'),
+    petit() ? srow('rank', 'medal', 'Ton rang') : srow('profile', 'medal', 'Rang, XP et emblème'),
   ], 'Ton âge et ton poids ajustent les lettres de tes 5 qualités : 20 pompes ne valent pas la même chose à 55 kg et à 90 kg.');
   h += sgroup('Données', [
     srow('export', 'save', 'Sauvegarder mes données'),
@@ -596,11 +642,11 @@ function sheetSettings() {
     (cloudOn() ? 'Une copie chiffrée part toute seule une fois par jour : avec ton code, tu récupères tout sur un autre téléphone.' : 'Tes données restent sur ce téléphone. Active la sauvegarde automatique, ou sauvegarde-les de temps en temps dans Fichiers.') + (state.workouts.some(isHevy) ? '' : ' Pour Hevy : dans Hevy, Profil, Réglages, Exporter les données, puis choisis workouts.csv ici.'));
   h += sgroup('À propos', [
     srow('guide', 'book', 'Guide de l’app'),
-    srow('usage', 'chart', 'Ce que tu utilises', usageDays() < 21 ? 'dans ' + (21 - usageDays()) + ' j' : 'prêt'),
+    petit() ? '' : srow('usage', 'chart', 'Ce que tu utilises', usageDays() < 21 ? 'dans ' + (21 - usageDays()) + ' j' : 'prêt'),
     srow('welcome', 'star', 'Revoir la présentation'),
     srow('news', 'star', 'Nouveautés'),
     srow('update', 'up', 'Mettre à jour', 'version ' + VERSION),
-  ]);
+  ].filter(Boolean));
   sheet(h + closeBtn);
   if (ui.sub && $('sheet2').firstElementChild) sheetSub(ui.sub);
 }
@@ -616,7 +662,7 @@ function sheetSub(k) {
   if (k === 'notif') {
     const off = state.settings.notifOff || {};
     h = '<h1 class="h1">Rappels</h1><div class="slist"><div class="srow"><span class="mico">' + ICON.clock + '</span><span class="grow mt">Heure</span><button type="button" class="stepbtn sm" data-act="notif-hour" data-d="-1" aria-label="Plus tôt">' + ICON.minus + '</button><span class="num" style="font-size:24px;min-width:56px;text-align:center">' + notifHour() + ' h</span><button type="button" class="stepbtn sm" data-act="notif-hour" data-d="1" aria-label="Plus tard">' + ICON.plus + '</button></div></div>'
-      + '<div class="slist">' + NKINDS.map(([kk, t, d]) => stog('notif-kind', 'notif', t, !off[kk], d).replace('data-act="notif-kind"', 'data-act="notif-kind" data-k="' + kk + '"')).join('') + '</div>';
+      + '<div class="slist">' + NKINDS.filter(([kk]) => kindVisible(kk)).map(([kk, t, d]) => stog('notif-kind', 'notif', t, !off[kk], d).replace('data-act="notif-kind"', 'data-act="notif-kind" data-k="' + kk + '"')).join('') + '</div>';
   }
   if (k === 'bg') {
     const cur = state.settings.bg || '';
@@ -897,7 +943,7 @@ function sheetWelcome(step) {
       + MODES.map(([k, t, d]) => '<button type="button" class="srow" data-act="wel-mode" data-m="' + k + '"><span class="col grow" style="gap:2px"><span class="mt">' + t + '</span><span class="small mut">' + d + '</span></span>' + (st.modeSet && modeNow() === k ? '<span class="tick">' + ICON.check + '</span>' : '') + '</button>').join('') + '</div>'
       + '<button type="button" class="pill gold-btn wide" data-act="wel" data-s="2">Continuer</button>';
   } else if (step === 2) {
-    h += '<span class="label violet">Étape 3 sur 3</span><h1 class="h1">Combien de séances par semaine ?</h1><span class="mut">L’app répartit tes séances et tes jours de repos. Une semaine réussie fait grandir ta flamme.</span><div class="slist">'
+    h += '<span class="label violet">Étape 3 sur 3</span><h1 class="h1">Combien de séances par semaine ?</h1><span class="mut">L’app répartit tes séances et tes jours de repos. Tu pourras changer plus tard.</span><div class="slist">'
       + [2, 3, 4, 5].map((n) => '<button type="button" class="srow" data-act="wel-goal" data-n="' + n + '"><span class="col grow" style="gap:2px"><span class="mt">' + plural(n, 'séance', 'séances') + '</span><span class="small mut">' + ({ 2: 'Pour reprendre doucement', 3: 'Le bon rythme pour progresser', 4: 'Pour progresser vite', 5: '4 séances et une course' })[n] + '</span></span>' + (weekGoal() === n ? '<span class="tick">' + ICON.check + '</span>' : '') + '</button>').join('') + '</div>'
       + '<button type="button" class="pill gold-btn wide" data-act="wel" data-s="3">Continuer</button>';
   } else {
@@ -953,6 +999,28 @@ const MENU = [
     ['act', 'export', 'save', 'Sauvegarder', 'Un fichier avec toutes tes données', 'Sauvegarde'],
   ]],
 ];
+// v95 : le menu après le tri. Même forme que MENU.
+const MENU_PETIT = [
+  ['S’entraîner', [
+    ['tab', 'home', 'home', 'Aujourd’hui', 'Ta séance du jour, tes défis, accueil', 'Accueil'],
+    ['tab', 'workout', 'dumbbell', 'Séance', 'Programme, semaine, routines, séance libre'],
+    ['act', 'p30', 'calendar', 'Défi de 30 jours', 'Un but précis, 10 à 15 minutes par jour', '30 jours'],
+    ['act', 'souplesse', 'heart', 'Souplesse', 'Étirements guidés, 30 jours, 10 minutes'],
+  ]],
+  ['Suivre', [
+    ['tab', 'progress', 'chart', 'Progrès', 'Ton rang, tes courbes, tes muscles, tes records'],
+    ['tab', 'course', 'run', 'Courses', 'Tes courses Strava, tes records et tes parcours'],
+    ['tab', 'history', 'clock', 'Historique', 'Toutes tes séances, à revoir ou modifier'],
+    ['act', 'photos', 'cam', 'Photos de suivi', 'Ton physique, photo après photo', 'Photos'],
+  ]],
+  ['Le reste', [
+    ['tab', 'exos', 'stack', 'Exercices', 'Tous les exercices avec leur animation et leur fiche'],
+    ['act', 'pain', 'shield', 'J’ai mal', 'Signaler une douleur : tes séances s’adaptent', 'Douleur'],
+    ['act', 'export', 'save', 'Sauvegarder', 'Un fichier avec toutes tes données', 'Sauvegarde'],
+    ['act', 'settings', 'gear', 'Réglages', 'Entraînement, notifications, données'],
+  ]],
+];
+const menu = () => (petit() ? MENU_PETIT : MENU);
 // Recherche dans toute l'app : écrans et fenêtres, exercices (avec leurs autres noms), séances passées.
 const MORE_SEARCH = [
   ['act', 'chrono2', 'timer', 'Chronos', 'Tabata, EMOM, AMRAP, intervalles'],
@@ -975,7 +1043,7 @@ function searchAll(q) {
   const n = norm(q || '').trim();
   if (n.length < 2) return '<span class="small mut">Écris au moins 2 lettres : un écran, un exercice, une séance.</span>';
   const row = (attr, ic, t, d) => '<button type="button" class="mrow" ' + attr + '><span class="mico">' + (ICON[ic] || '') + '</span><span class="col grow" style="gap:1px;min-width:0"><span class="mt">' + t + '</span><span class="small mut">' + d + '</span></span>' + ICON.chev + '</button>';
-  const pages = MENU.flatMap(([, r]) => r).concat(MORE_SEARCH).filter(([, , , t, d, sh]) => norm(t + ' ' + d + ' ' + (sh || '')).includes(n)).slice(0, 6)
+  const pages = menu().flatMap(([, r]) => r).concat(MORE_SEARCH.filter((x) => !petit() || !COTE.has(x[1]))).filter(([, , , t, d, sh]) => norm(t + ' ' + d + ' ' + (sh || '')).includes(n)).slice(0, 6)
     .map(([k, v, ic, t, d]) => row((k === 'tab' ? 'data-tab' : 'data-act') + '="' + v + '"', ic, t, d));
   const ex = Object.keys(EXOS).filter((k) => norm(exoName(k) + ' ' + k + ' ' + (AKA[k] || []).join(' ')).includes(n)).slice(0, 8)
     .map((k) => row('data-act="exo" data-name="' + esc(k) + '"', 'dumbbell', esc(exoName(k)), 'Fiche, historique et record'));
@@ -985,7 +1053,7 @@ function searchAll(q) {
   return (grp('Dans l’app', pages) + grp('Exercices', ex) + grp('Séances', ws)) || '<span class="small mut">Rien trouvé pour « ' + esc(q) + ' ».</span>';
 }
 function sheetMenu() {
-  sheet('<span class="h1">Menu</span><label class="field gsearch"><input id="gsearch" type="search" placeholder="Rechercher un écran, un exercice…" aria-label="Rechercher dans l’app" autocomplete="off"></label><div id="gs-res" class="col" style="gap:14px;display:none"></div><div id="gs-menu" class="col" style="gap:16px">' + MENU.map(([g, rows]) => '<div class="mgroup"><span class="label">' + g + '</span><div class="mgrid">'
+  sheet('<span class="h1">Menu</span><label class="field gsearch"><input id="gsearch" type="search" placeholder="Rechercher un écran, un exercice…" aria-label="Rechercher dans l’app" autocomplete="off"></label><div id="gs-res" class="col" style="gap:14px;display:none"></div><div id="gs-menu" class="col" style="gap:16px">' + menu().map(([g, rows]) => '<div class="mgroup"><span class="label">' + g + '</span><div class="mgrid">'
     + rows.map((r) => (simpleMode() && r[1] === 'p30' ? ['act', 'coach', 'bolt', 'Coach', 'Pose une question à ton coach'] : r)).map(([k, v, ic, t, , sh]) => '<button type="button" class="mtile' + (k === 'tab' && ui.tab === v ? ' on' : '') + '" ' + (k === 'tab' ? 'data-tab' : 'data-act') + '="' + v + '" aria-label="' + t + '"><span class="mico">' + (ICON[ic] || '') + '</span><span class="mtl">' + (sh || t) + '</span></button>').join('')
     + '</div></div>').join('') + '</div>', 1, 'menu');
 }
@@ -995,7 +1063,7 @@ const FAN = () => [
   { kind: 'tab', v: 'course', ic: 'run', t: 'Course' },
   { kind: 'tab', v: 'progress', ic: 'chart', t: 'Progrès' },
   { kind: 'tab', v: 'home', ic: 'home', t: 'Aujourd’hui' },
-  { kind: 'tab', v: 'defis', ic: 'trophy', t: 'Défis' },
+  petit() ? { kind: 'act', v: 'p30', ic: 'calendar', t: '30 jours' } : { kind: 'tab', v: 'defis', ic: 'trophy', t: 'Défis' },
   { kind: 'act', v: 'menu', ic: 'grid', t: 'Menu' },
 ];
 function fanGo(it) {
@@ -1014,17 +1082,18 @@ setBgInfo(() => {
   try { if (state.settings.bg === 'aura') o.fo = forme(todayList()); } catch (e) { /* rien */ }
   return o;
 });
-initFan({ items: FAN, go: fanGo, tap: () => fanGo({ kind: 'tab', v: 'workout' }) });
+initFan({ items: FAN, go: fanGo, tap: () => fanGo({ kind: 'tab', v: petit() && !state.active && ui.tab !== 'home' ? 'home' : 'workout' }) });
 
 // Sous-onglets (v63) : Progrès et Défis sont coupés en parties courtes, une seule affichée à la fois.
 // Chaque partie commence à un titre de section (texte du titre) ; ce qui précède le premier titre va dans la première.
 const SUBTABS = {
   defis: [['Jour', ['Quêtes du jour']], ['Semaine', ['Défi de la semaine']], ['Mois', ['Ce mois-ci']], ['Collection', ['Campagne', 'Figures', 'Hauts faits']]],
   course: [['Courses', []], ['Parcours', ['Tes parcours']]],
+  progressP: [['Rang', []], ['Courses', ['Courses']], ['Records', ['Ton histoire', 'Mes records']], ['Corps', ['Ton corps', 'Équilibre du corps', 'Corps']]],
   progress: [['Rang', []], ['Corps', ['Ton corps', 'Équilibre du corps', 'Corps']], ['Records', ['Ton histoire', 'Mes records']]],
 };
 function addSecNav() {
-  const rules = SUBTABS[ui.tab];
+  const rules = SUBTABS[ui.tab === 'progress' && petit() ? 'progressP' : ui.tab];
   const app = $('app');
   if (!rules || !app.firstElementChild) return;
   const kids = [...app.children].slice(1);
@@ -1083,6 +1152,12 @@ export function render() {
   ui.enter = false;
   if (ui.tab === 'repas' || ui.tab === 'aventure') ui.tab = 'defis';
   if (ui.tab === 'moi') ui.tab = 'history';
+  if (petit()) { // v95 : la course est dans Progrès, les défis sur l'accueil
+    if (ui.tab === 'course') { ui.tab = 'progress'; (ui.subtab = ui.subtab || {}).progress = 1; }
+    if (ui.tab === 'defis') ui.tab = 'home';
+  }
+  document.body.classList.toggle('petit', petit());
+  document.body.classList.toggle('accueil', petit() && ui.tab === 'home');
   try { homeTab(ui.tab); } catch (e) { /* rien */ }
   if (ui.tab !== render.seen) { render.seen = ui.tab; track('v:' + ui.tab); } // écran vraiment affiché (v82)
   let html;
@@ -1098,7 +1173,7 @@ export function render() {
       const live = !!a && ui.tab !== 'workout';
       fab.classList.toggle('live', live);
       if (live) { const done = a.exercises.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0), tot = a.exercises.reduce((n, e) => n + e.sets.length, 0) || 1; fab.style.setProperty('--p', Math.round((360 * done) / tot) + 'deg'); }
-      fab.setAttribute('aria-label', live ? 'Reprendre ma séance (garde le doigt dessus pour les autres écrans)' : 'Séance (garde le doigt dessus pour les autres écrans)');
+      fab.setAttribute('aria-label', live ? 'Reprendre ma séance (garde le doigt dessus pour les autres écrans)' : (petit() && ui.tab !== 'home' ? 'Aujourd’hui' : 'Séance') + ' (garde le doigt dessus pour les autres écrans)');
     }
   }
   // Pendant une séance, le bouton Séance flottant ne sert à rien (on y est) et cachait les boutons du haut.
@@ -1106,12 +1181,13 @@ export function render() {
   // Écran d'un exercice : le bouton rond laisse la place à « Valider ».
   document.body.classList.toggle('in-focus', !!state.active && ui.tab === 'workout' && state.active.view === 'focus' && state.active.exercises.length > 0);
   $('app').innerHTML = html;
+  { const b = $('barre'); if (b) { b.children[0].classList.toggle('on', ui.tab === 'progress'); } }
   addSecNav();
   document.body.classList.toggle('zen', !!state.settings.zen);
-  document.documentElement.classList.toggle('light', !!state.settings.light);
+  document.documentElement.classList.toggle('light', !!state.settings.light && !document.body.classList.contains('accueil')); // le couchant reste un couchant
   document.documentElement.classList.toggle('textbig', !!state.settings.textBig);
   applyBg(ui.tab);
-  { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = state.settings.light ? '#F3F2F7' : '#0E0E12'; }
+  { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = document.documentElement.classList.contains('light') ? '#FBF3EA' : '#0D0520'; }
   // Un rang gagné se fête sur l'accueil, quand aucune autre fenêtre n'est ouverte.
   if (ui.tab === 'home' && state.workouts.length && !$('sheet').firstElementChild) checkRankUp(rankInfo());
   // Après une mise à jour, on montre une fois ce qui a changé.
@@ -1279,12 +1355,12 @@ async function checkUpdate() {
 
 if ('serviceWorker' in navigator && window.isSecureContext && !local) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
-  setTimeout(checkUpdate, 1500);
+  apresIntro(() => setTimeout(checkUpdate, 1500)); // v95 : jamais pendant l'animation, elle se coupait net
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 }
 
 // Notifications : abonnement renvoyé et rappels mis à jour à chaque ouverture.
-initPush();
+apresIntro(() => initPush());
 Object.assign(ACTIONS, {
   'set-mode': (el) => {
     const m = el.dataset.m;
