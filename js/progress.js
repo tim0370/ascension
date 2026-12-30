@@ -1,4 +1,5 @@
 // Onglet Progression : examens de rang, arbres de progression, équilibre du corps, poids et photos.
+import { dojoView } from './dojo.js';
 import { capCard } from './cap.js';
 import { RANKS, TREES, CATS, LETTRES, QUALITES, EXOS } from './data.js';
 import { petit, state, save, fr, dateFr, routines, exoHistory, exoName, setText, isHevy, isBand, totalXp } from './store.js';
@@ -162,7 +163,8 @@ export function viewProgress() {
   if (!petit()) h += analyseCard();
   // Objectifs : le grand objectif de 12 semaines puis les tiens.
   h += goalsCard(state.settings.noProg ? '' : capCard());
-  if (petit()) h += '<button type="button" class="glass card row tap" data-tab="history" style="gap:12px;width:100%;text-align:left"><span class="col grow" style="gap:2px"><span class="h2">Toutes tes séances</span><span class="small mut">À revoir ou à corriger</span></span>' + ICON.chev + '</button>' + sh('Courses', 't-cyan') + '<div class="col lescourses" style="gap:14px">' + viewCourse() + '</div>';
+  const figs = petit() ? sh('Tes figures', 't-pink') + dojoView(true) : '';
+  if (petit()) h += '<button type="button" class="glass card row tap" data-tab="history" style="gap:12px;width:100%;text-align:left"><span class="col grow" style="gap:2px"><span class="h2">Toutes tes séances</span><span class="small mut">À revoir ou à corriger</span></span>' + ICON.chev + '</button>' + figs + sh('Courses', 't-cyan') + '<div class="col lescourses" style="gap:14px">' + viewCourse() + '</div>';
   h += sh('Ton corps', 't-blue') + bodyCard();
   const car = careerTotals();
   h += sh('Ton histoire', 't-orange') + '<div class="tiles">'

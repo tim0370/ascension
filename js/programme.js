@@ -11,6 +11,7 @@ import { state, save, exoName, measureOf, prefOf, weekGoal } from './store.js';
 import { esc, plural, ui, ACTIONS, ICON, sheet, setsSummary, toast } from './ui.js';
 import { rankInfo } from './stats.js';
 import { forme, applyPains, lightWeek, monday0, predictions, whenTxt } from './forme.js';
+import { caliOn, caliList } from './cali.js';
 
 const DAY = 86400000;
 const ORDER_DEB = ['d-haut', 'd-bas', 'd-tout'];
@@ -168,7 +169,7 @@ const ABS = ['legraise', 'hollow', 'twist'];
 const BUDGET = { '': 47, leger: 47, mini: 47, court: 30, gros: 72 };
 const FB_MAX = 7;
 const isFB = (t) => /^fb\d$/.test(t || '');
-for (let i = 1; i <= FB_MAX; i++) TYPES['fb' + i] = { label: 'Full Body', get desc() { const L = fbPlan('fb' + i, ''); return L.slice(0, 4).map((e) => (e.step ? STEPS[e.step].label : exoName(e.name))).join(', ').toLowerCase(); } };
+for (let i = 1; i <= FB_MAX; i++) TYPES['fb' + i] = { get label() { const c = caliOn(); return c ? c.label : 'Full Body'; }, get desc() { const L = fbPlan('fb' + i, ''); return L.slice(0, 4).map((e) => (e.step ? STEPS[e.step].label : exoName(e.name))).join(', ').toLowerCase(); } };
 // Anciennes séances : gardées pour les noms dans l'historique.
 Object.assign(TYPES, { A: { label: 'Full Body A', slots: [] }, B: { label: 'Full Body B', slots: [] } });
 const isAB = () => !isBeginner();
@@ -278,6 +279,7 @@ export function weekMenu(mode, at) {
 }
 const fbAt = (type) => Math.max(0, Math.min(weekState().left - 1, (+String(type || '').slice(2) || 1) - weekState().k));
 function fbPlan(type, mode) {
+  if (caliOn()) return caliPlan(mode);
   const at = isFB(type) ? fbAt(type) : 0, S = weekMenu(mode, at)[at];
   let list = S.items.map(([k, n], i) => {
     const e = stepEntry(k, mode === 'leger' ? Math.max(1, n - 1) : n);
@@ -298,6 +300,18 @@ function fbPlan(type, mode) {
   }).filter((e, i, L) => e && L.findIndex((x) => x && x.name === e.name) === i);
   if (list.length > 1 && list[0].pair && list[1].pair) list[0].ss = true;
   return list;
+}
+
+// v99 : la séance de calisthénie, avec les mêmes formats (courte, allégée, sans matériel) et les mêmes douleurs que le Full Body.
+function caliPlan(mode) {
+  return applyPains(caliList(mode)).map((e) => {
+    if (e.swap) e = Object.assign({}, e, { cali: false, how: '', coach: '' });
+    if (mode !== 'mini' || !(e.name in MINI)) return e;
+    const to = MINI[e.name];
+    if (!to || !EXOS[to]) return null;
+    const time = measureOf(to) === 'time';
+    return Object.assign({}, e, { name: to, cali: false, how: '', coach: '', alt: e.name, sets: e.sets.map(() => (time ? { t: 30 } : { r: 12, w: 0 })) });
+  }).filter((e, i, L) => e && L.findIndex((x) => x && x.name === e.name) === i);
 }
 
 // Il a pris de lui-même le lest de l'étape suivante sur toutes ses séries : l'étape est notée.
@@ -510,7 +524,7 @@ export function todayList() { return plan(testDue() ? 'test' : nextType(), ''); 
 const nSets = (list) => list.reduce((n, e) => n + e.sets.length, 0);
 // Environ 2 minutes par série (effort + repos), plus l'installation.
 export function minutes(list, test) {
-  if (!test && isAB()) return Math.max(10, Math.round((pace() * modelMin(list, list.length <= 2 ? 2 : 5)) / 5) * 5);
+  if (!test && isAB()) return Math.max(10, Math.round((pace() * modelMin(list, list.length <= 2 || (list[0] && list[0].cali) ? 2 : 5)) / 5) * 5);
   return Math.round(((test ? 4 : 2.1) * nSets(list) + 6) / 5) * 5;
 }
 export function title(type) { return type === 'test' ? 'Re-test' : (TYPES[type] || TYPES[order()[0]]).label; }
@@ -548,6 +562,7 @@ function weekLabel(type) {
 }
 function weekNote(type) {
   if (type === 'test') return 'Une seule série par exercice, au maximum, avec 3 minutes de repos. Tes lettres se mettent à jour.';
+  if (caliOn()) return 'La même séance à chaque fois, pour progresser sur tes trois figures : équilibre, planche et pompes en équilibre. Pour changer un exercice : onglet Séance, « Mes routines », « Calisthénie ».';
   if (isAB()) return 'Tes séances se complètent : c’est la semaine entière qui fait travailler tout le corps. Chaque exercice a une fourchette : monte d’une répétition à la fois. Quand toutes tes séries touchent le haut, l’app te propose l’étape suivante.';
   if (type === 'faible') { const q = weakQuality(); return 'Une fois par semaine : ta qualité la plus basse, ' + q.name.toLowerCase() + ' (' + q.letter + '). C’est elle qui fait monter ton rang le plus vite.'; }
   const wk = weekIdx();
@@ -583,6 +598,14 @@ export function readiness(list) {
 export function whyList(type, list, f, auto) {
   const out = [];
   const wk = weekIdx();
+  if (caliOn() && type !== 'test') {
+    out.push('L’équilibre et la planche passent en premier : il faut être frais pour les figures.');
+    out.push('Les pompes piquées préparent les pompes en équilibre, et le rowing équilibre toutes ces poussées.');
+    if (f) out.push(auto ? (lightWeek() ? 'Semaine légère : une série de moins partout.' : 'Forme ' + f.score + ' % : une série de moins partout, pour progresser sans te cramer.') : 'Forme ' + f.score + ' %' + (f.est ? ' (estimée)' : '') + ' : séance normale.');
+    if (list.some((e) => e.swap)) out.push('Des exercices sont remplacés à cause de la douleur que tu as signalée.');
+    out.push('Chaque série vise un petit cran de plus que la dernière fois : une à cinq secondes, ou une répétition.');
+    return out;
+  }
   if (isAB() && type !== 'test') {
     const S = weekMenu()[fbAt(type)], W = weekState(), nm = (k) => STEPS[k].label.toLowerCase(), ks = S.items.map((x) => x[0]);
     const base = ks.filter((k) => BASE_Q[k]), plus = ks.filter((k) => !BASE_Q[k]);
@@ -706,17 +729,17 @@ export function sheetProg(type) {
   if (t !== 'test') {
     h += '<div class="modes4">' + [['dix', '10 min'], ['court', 'Courte'], ['leger', 'Allégée'], ['', 'Normale'], ['gros', 'Grosse'], ['mini', 'Sans matériel']].map(([m, l]) => '<button type="button" class="pill sm ' + (m === mode ? 'gold-btn' : 'glass') + '" data-act="prog-mode" data-mode="' + m + '" data-type="' + t + '">' + l + '</button>').join('') + '</div>';
     if (mode === 'leger') h += '<span class="small mut">Allégée : une série de moins sur chaque exercice. ' + (comeback() ? 'Conseillée : plus de 10 jours sans séance, on reprend en douceur.' : auto ? 'Conseillée aujourd’hui d’après ta forme.' : '') + '</span>';
-    if (mode === 'dix') h += '<span class="small mut">10 minutes : ' + (isAB() ? 'les deux exercices principaux enchaînés, 2 séries chacun.' : 'les 3 premiers exercices, 2 séries chacun.') + ' Elle compte pour ta semaine et ta flamme.</span>';
+    if (mode === 'dix') h += '<span class="small mut">10 minutes : ' + (isAB() && !caliOn() ? 'les deux exercices principaux enchaînés, 2 séries chacun.' : 'les 3 premiers exercices, 2 séries chacun.') + ' Elle compte pour ta semaine et ta flamme.</span>';
     if (mode === 'mini') h += '<span class="small mut">Sans matériel : ce qui demande des barres, un banc ou des haltères est remplacé par un exercice au sol.</span>';
     if (!isAB()) h += '<div class="col" style="gap:6px"><span class="label">Figure du début de séance</span><div class="modes4">' + FIG_CHOICES.map(([k, l]) => '<button type="button" class="pill sm ' + ((state.settings.fig || '') === k ? 'gold-btn' : 'glass') + '" data-act="fig-pick" data-k="' + k + '" data-type="' + t + '">' + l + '</button>').join('') + '</div></div>';
   }
   h += '<span class="small" style="color:var(--soft)">' + plural(list.length, 'exercice', 'exercices') + ' · ' + plural(nSets(list), 'série', 'séries') + ' · environ ' + minutes(list, t === 'test') + ' min</span>'
     + planList(list);
   if (!state.active) h += '<button type="button" class="pill gold-btn wide big" data-act="prog-start" data-type="' + t + '" data-mode="' + (t === 'test' ? '' : mode || 'normal') + '">Commencer</button>';
-  if (isAB() && t !== 'test') h += stepsBlock(t);
+  if (isAB() && t !== 'test' && !caliOn()) h += stepsBlock(t);
   h += '<div class="col" style="gap:8px"><span class="label">' + (isAB() ? 'Le reste de ta semaine' : 'Changer de séance') + '</span><div class="list">'
     + order().concat(isBeginner() || isAB() ? [] : ['faible'], 'test').filter((x) => x !== t).map((x) => '<button type="button" class="item" data-act="prog" data-type="' + x + '"><div class="col grow" style="gap:2px"><span style="font-weight:600">' + esc(title(x) + (isFB(x) ? ' · séance ' + x.slice(2) : '')) + '</span><span class="small mut">' + esc(x === 'test' ? 'Tes max, pour mettre à jour tes lettres' : TYPES[x].desc) + '</span></div>' + ICON.chev + '</button>').join('')
-    + '</div><span class="small mut">' + (isBeginner() ? 'Le programme débutant tourne : haut du corps, bas du corps, tout le corps.' : isAB() ? 'Ton programme : un Full Body qui change chaque semaine, et la course le dimanche. La base reste (dips, rowing, pistol, pompes piquées) pour que tu puisses progresser ; le reste est choisi selon ce qui manque. 45 minutes au plus, calculées sur ton vrai rythme. Le défi de 30 jours est un bonus : il ne change pas tes séances. Le re-test reste ici si tu veux mesurer tes max. Tu peux changer de niveau dans les Réglages.' : 'Pensé pour être fort partout, sur 4 séances et une course par semaine. Quatre séances tournent : pompes, jambes, dips, complet. Chacune commence par une figure (quand tu es frais), puis la force, l’explosivité, le muscle et le gainage. Une fois par semaine, la séance « point faible » cible ta qualité la plus basse, et la course du dimanche travaille la vitesse.') + (isAB() ? '' : ' Un cycle dure 4 semaines : 3 semaines où ça monte, puis le re-test. Tu peux changer de niveau dans les Réglages.') + '</span></div>'
+    + '</div><span class="small mut">' + (isBeginner() ? 'Le programme débutant tourne : haut du corps, bas du corps, tout le corps.' : caliOn() ? 'Ton programme : la calisthénie, et la course le dimanche. Le re-test reste ici si tu veux mesurer tes max.' : isAB() ? 'Ton programme : un Full Body qui change chaque semaine, et la course le dimanche. La base reste (dips, rowing, pistol, pompes piquées) pour que tu puisses progresser ; le reste est choisi selon ce qui manque. 45 minutes au plus, calculées sur ton vrai rythme. Le défi de 30 jours est un bonus : il ne change pas tes séances. Le re-test reste ici si tu veux mesurer tes max. Tu peux changer de niveau dans les Réglages.' : 'Pensé pour être fort partout, sur 4 séances et une course par semaine. Quatre séances tournent : pompes, jambes, dips, complet. Chacune commence par une figure (quand tu es frais), puis la force, l’explosivité, le muscle et le gainage. Une fois par semaine, la séance « point faible » cible ta qualité la plus basse, et la course du dimanche travaille la vitesse.') + (isAB() ? '' : ' Un cycle dure 4 semaines : 3 semaines où ça monte, puis le re-test. Tu peux changer de niveau dans les Réglages.') + '</span></div>'
     + '<button type="button" class="pill sm glass wide" data-act="close" style="color:var(--mut)">Fermer</button>';
   sheet(h);
 }

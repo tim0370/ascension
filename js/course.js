@@ -196,7 +196,7 @@ export function viewCourse() {
   const R = runs();
   const S = state.settings.strava;
   const line = stravaOn() ? 'Relié à Strava' : S && S.lost ? 'Strava à relier' : 'Strava non relié';
-  let h = '<div class="row between" style="align-items:flex-end;gap:10px"><div class="col" style="gap:2px;min-width:0"><button type="button" class="slink small" data-act="strava-open"><i class="sdot' + (stravaOn() ? ' on' : '') + '"></i>' + line + '</button><h1 class="h1">Course</h1></div>'
+  let h = '<div class="row between" style="align-items:flex-end;gap:10px"><div class="col" style="gap:2px;min-width:0"><button type="button" class="slink small" style="min-height:44px" data-act="strava-open"><i class="sdot' + (stravaOn() ? ' on' : '') + '"></i>' + line + '</button><h1 class="h1">Course</h1></div>'
     + '<button type="button" class="rbtn" data-act="run-add" aria-label="Noter une course à la main">' + ICON.plus + '</button></div>';
   if (!R.length) {
     return h + '<section class="glass card col" style="gap:12px;align-items:flex-start"><span class="h2">Pas encore de course</span><span class="small mut">Cours avec Strava : tes courses arrivent ici toutes seules, avec ton tracé et ton temps à chaque kilomètre. Ou note une course à la main.</span>'

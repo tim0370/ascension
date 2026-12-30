@@ -1,5 +1,6 @@
 // Tout ce qui concerne une séance : routines, échauffement, vue d'ensemble, exercice en grand,
 // repos, choix et fiche d'un exercice, modification d'une routine ou d'une séance passée, bilan de fin.
+import { CALI, caliOn, caliPrep } from './cali.js';
 import { EXOS, FICHES, WARMUP, GROUPES, AKA } from './data.js';
 import { weekCard } from './semaine.js';
 import { figure } from './anim.js';
@@ -58,7 +59,7 @@ export function routinesCard() {
   let h = '<section class="cta hud" style="display:flex;flex-direction:column;gap:12px"><div class="col" style="gap:4px"><span class="label violet">Tes séances</span><span class="h1">' + (list.length ? 'Choisis ta séance' : 'Crée ta première séance') + '</span>'
     + '<span class="small" style="color:var(--soft)">' + (list.length ? 'Touche une routine pour la voir, la modifier ou la commencer.' : 'Une routine = ta liste d’exercices. Tu la refais quand tu veux.') + '</span></div>';
   if (list.length) h += '<div class="list">' + list.map((r) => '<div class="item rtrow"><button type="button" class="col grow rtopen" data-act="routine" data-id="' + esc(r.id) + '" style="gap:2px"><span style="font-weight:600">' + esc(r.label) + '</span><span class="small mut">' + plural(r.exercises.length, 'exercice', 'exercices') + ' · ' + usualTime(r) + '</span></button><button type="button" class="pill sm gold-btn" data-act="start" data-id="' + esc(r.id) + '">Commencer</button></div>').join('') + '</div>';
-  h += '<div class="row"><button type="button" class="pill glass grow" data-act="new-routine">' + ICON.plus + 'Nouvelle routine</button><button type="button" class="pill gold-btn grow" data-act="start" data-id="">Séance libre</button></div></section>';
+  h += '<div class="row"><button type="button" class="pill glass grow" data-act="new-routine" style="white-space:nowrap;padding-inline:12px">' + ICON.plus + 'Nouvelle routine</button><button type="button" class="pill gold-btn grow" data-act="start" data-id="">Séance libre</button></div></section>';
   return h;
 }
 
@@ -129,9 +130,9 @@ export function startWorkout(id, opts) {
     // v98 : consignes, repos et objectifs écrits dans la routine (calisthénie).
     routine.exercises.forEach((e, i) => {
       const x = a.exercises[i];
+      if (routine.fixed) { caliPrep(x, Object.assign({}, e, { sets: e.sets.slice(0, x.sets.length) })); return; }
       if (e.how) x.how = e.how;
       if (e.rest) x.rest = e.rest;
-      if (routine.fixed) { x.sets = x.sets.map((s, k) => Object.assign({ done: false }, e.sets[k])); x.goals = null; x.coach = e.coach || ''; }
     });
     if (o.express) { a.express = true; a.label += ' · express'; }
     if (state.settings.warm) a.warm = { i: 0, end: Date.now() + WARMUP[0].secs * 1000 };
@@ -216,14 +217,14 @@ function reLest(ex) {
 // Les exercices tels qu'ils seront dans la séance (charges et objectifs) : sert aussi à l'accueil (v95).
 export function preview(p) {
   const L = p.exercises.map((e) => Object.assign(buildExo(e.name, e.sets, p.title, lestRef(e)), e.bloc ? { bloc: e.bloc } : {}, e.alt ? { alt: e.alt } : {}, e.ss ? { ss: true } : {}));
-  if (!p.test) p.exercises.forEach((pe, i) => { if (pe.step) stepify(L[i], pe); });
+  if (!p.test) p.exercises.forEach((pe, i) => { if (pe.cali) caliPrep(L[i], pe); else if (pe.step) stepify(L[i], pe); });
   else for (const e of L) { for (const x of e.sets) { x.w = 0; x.r = 0; x.t = 0; } e.goals = []; }
   return L;
 }
 export function startPlan(p) {
   const a = { title: p.title, label: p.label, routineId: null, start: Date.now(), view: 'list', idx: 0, setIdx: 0, rest: null, prog: p.prog,
     exercises: p.exercises.map((e) => Object.assign(buildExo(e.name, e.sets, p.title, lestRef(e)), e.bloc ? { bloc: e.bloc } : {}, e.alt ? { alt: e.alt } : {}, e.ss ? { ss: true } : {})) };
-  if (!p.test) p.exercises.forEach((pe, i) => { if (pe.step) stepify(a.exercises[i], pe); });
+  if (!p.test) p.exercises.forEach((pe, i) => { if (pe.cali) caliPrep(a.exercises[i], pe); else if (pe.step) stepify(a.exercises[i], pe); });
   // Re-test : au poids du corps, et sans objectif affiché (c'est ton max du jour).
   if (p.test) { a.test = true; for (const e of a.exercises) { for (const x of e.sets) x.w = 0; e.goals = e.goals.map(() => null); } }
   if (p.express) a.express = true;
@@ -253,7 +254,7 @@ export function viewWorkout() {
     h += progOn() ? progCard(true, doneToday, petit()) + (petit() ? weekCard() : '') : routinesCard();
     // Le reste (routines, séance libre, course) est rangé derrière deux tuiles, pour laisser la place au programme.
     const T = (act, t, label, fig, title, sub) => '<section class="glass tile tap tint figtile ' + t + '" role="button" tabindex="0" data-act="' + act + '"><span class="label violet">' + label + '</span><div class="tilefig">' + figure(fig) + '</div>' + (title ? '<span class="h2">' + title + '</span>' : '') + '<span class="small mut">' + sub + '</span></section>';
-    h += '<div class="tiles">' + T('routines', 't-violet', 'Mes routines', 'Triceps Dip', plural(routines().length, 'routine', 'routines'), 'Full Body, séance libre')
+    h += '<div class="tiles">' + T('routines', 't-violet', 'Mes routines', 'Triceps Dip', plural(routines().length, 'routine', 'routines'), caliOn() ? 'Calisthénie, séance libre' : 'Full Body, séance libre')
       + (petit() ? '' : T('run', 't-cyan', 'Course', 'Running', 'Mes courses', 'Strava, records, parcours'))
       + (petit() ? '' : T('chrono2', 't-red', 'Chrono', 'Burpee', '4 modes', 'Tabata, EMOM, AMRAP'))
       + T('quick', 't-orange', 'Pompes du jour', 'Push Up', 'Hors séance', 'Une série vite notée') + '</div>'
@@ -750,7 +751,7 @@ function finishWorkout() {
   const w = { id: 'a' + a.start, title: a.title, start: a.start, end: Date.now(), exercises };
   if (a.prog) w.prog = a.prog;
   // Durée calculée pour les séries vraiment faites : comparée à la vraie durée, elle donne son rythme (pace).
-  if (a.prog && /^fb/.test(a.prog.type)) w.mod = Math.round(modelMin(a.exercises.map((e) => ({ name: e.name, rest: e.rest, ss: e.ss, sets: e.sets.filter((s) => s.done) })).filter((e) => e.sets.length)));
+  if (a.prog && /^fb/.test(a.prog.type)) w.mod = Math.round(modelMin(a.exercises.map((e) => ({ name: e.name, rest: e.rest, ss: e.ss, sets: e.sets.filter((s) => s.done) })).filter((e) => e.sets.length), a.title === CALI.title ? 2 : 5));
   if (a.p30) { w.p30 = a.p30; w.quick = true; }
   if (a.prog && !a.test) {
     const duels = a.exercises.flatMap((e) => e.sets.filter((x) => x.done && x.gh !== undefined));
@@ -930,6 +931,7 @@ function sheetSummary(w, label, xpBefore, qNew, fNew) {
     else if (recs.length) t.push(plural(recs.length, 'record', 'records') + ' aujourd’hui.' + (ci && ci.f >= 75 ? ' Ton score du matin (' + ci.f + ') l’annonçait.' : ''));
     else if (prev && ups && ups >= downs) t.push('Mieux que la dernière fois sur ' + ups + ' exercice' + (ups > 1 ? 's' : '') + ' sur ' + comp.length + ' : la progression continue.');
     else if (prev && downs > ups) t.push('Un peu en dessous de la dernière fois sur ' + downs + ' exercice' + (downs > 1 ? 's' : '') + (ci && ci.h && ci.h < 7 ? ' : tes ' + String(ci.h).replace('.', ',') + ' h de sommeil y sont sûrement pour quelque chose.' : '. Une séance moyenne ne change rien à la tendance.'));
+    else if (!prev) t.push('Première séance de ce type : ces chiffres sont ton point de départ, la prochaine fois tu verras ce que tu as gagné.');
     else t.push('Même niveau que la dernière fois : c’est en tenant ce niveau que le prochain record arrive.');
     if (!w.quick && !w.boss) { const m = monthAgo(w); if (m) t.push(m); }
     t.push('Maintenant : un vrai repas avec des protéines dans les 2 heures, puis une bonne nuit.');

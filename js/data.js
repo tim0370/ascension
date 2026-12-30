@@ -271,9 +271,9 @@ export const AKA = {
   'Negative Dip': ['Dip négatif', 'Dips excentriques'],
   'Bench Press (Dumbbell)': ['Développé couché (haltère)', 'Développé couché haltère', 'Dumbbell Bench Press'],
   'Dumbbell Fly': ['Écarté couché (haltère)', 'Écarté haltères', 'Écartés couchés', 'Chest Fly (Dumbbell)'],
-  'Pike Pushup': ['Pompe en pique', 'Pompes en pique', 'Pompe pique', 'Pompes pike', 'Pompe pike', 'Pike Push Up', 'Pike push-ups'],
+  'Pike Pushup': ['Pompe en pique', 'Pompes en pique', 'Pompe pique', 'Pompes pike', 'Pompe pike', 'Pompes piquées', 'Pompe piquée', 'Pike Push Up', 'Pike push-ups'],
   'Easy Pike Push Up': ['Pompe en pique facile', 'Pompes piquées faciles'],
-  'Elevated Pike Push Up': ['Pompe en pique surélevée', 'Pompes en pique pieds surélevés', 'Pompe pike pieds surélevés', 'Decline Pike Push Up', 'Feet Elevated Pike Push Up'],
+  'Elevated Pike Push Up': ['Pompe en pique surélevée', 'Pompes en pique pieds surélevés', 'Pompe pike pieds surélevés', 'Pompes piquées pieds surélevés', 'Pompes piquées surélevées', 'Decline Pike Push Up', 'Feet Elevated Pike Push Up'],
   'Wall Walk': ['Marche au mur', 'Wall walks'],
   'Handstand Hold': ['Équilibre', 'Handstand', 'Poirier', 'Équilibre contre le mur', 'Wall Handstand Hold'],
   'Wall Handstand Push Up': ['Pompe en équilibre', 'Handstand Push Up', 'HSPU', 'Pompes en poirier'],
@@ -908,6 +908,14 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 99, items: [
+    'Programme : la calisthénie remplace le Full Body, à chaque séance. Six exercices, 45 minutes au plus, sans rowing inversé.',
+    'Chaque série vise un petit cran de plus que la dernière fois.',
+    'Progrès a un onglet « Figures » : équilibre, planche et pompes en équilibre d’abord, puis les autres. Aussi sur l’accueil.',
+    'Figures : une étape dure réussie valide les plus faciles, et ta première pompe en équilibre compte.',
+    'Campagne : un exploit compte même si son chapitre n’est pas ouvert, et les pompes plus dures comptent aussi.',
+    '« Pompes piquées » est reconnu dans l’historique venu de Hevy.',
+  ] },
   { v: 98, complet: true, items: [
     'Ta première séance de calisthénie est sur l’accueil : garde le doigt sur le soleil pour commencer.',
     'Sous chaque exercice, comment le faire et quoi changer si c’est trop dur. Touche le dessin pour voir le détail.',

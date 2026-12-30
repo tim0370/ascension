@@ -15,13 +15,16 @@ export const FIGURES = [
   { id: 'hand', name: 'Équilibre sur les mains', short: 'Équilibre', steps: [{ exo: 'Wall Walk', r: 3 }, { exo: 'Handstand Hold', t: 20 }, { exo: 'Handstand Hold', t: 45 }, { exo: 'Handstand Hold', t: 75 }], tip: 'Contre le mur, ventre face au mur, mains à une main du mur. Pousse le sol, regarde entre tes mains.' },
   { id: 'crow', name: 'Corbeau', short: 'Corbeau', steps: [{ exo: 'Crow Pose', t: 5 }, { exo: 'Crow Pose', t: 15 }, { exo: 'Crow Pose', t: 30 }], tip: 'Genoux posés sur l’arrière des bras, regarde devant toi, pas tes mains. Un coussin devant ta tête la première fois.' },
   { id: 'lsit', name: 'L-sit', short: 'L-sit', steps: [{ exo: 'Pike Compression Hold', t: 20 }, { exo: 'Tuck L-Sit', t: 10 }, { exo: 'Tuck L-Sit', t: 25 }, { exo: 'L-Sit Hold', t: 10 }, { exo: 'L-Sit Hold', t: 20 }], tip: 'Sur la station de dips ou deux haltères. Épaules basses, bras verrouillés, puis tends les jambes petit à petit.' },
-  { id: 'hspu', name: 'Pompes en équilibre', short: 'Pompes en équilibre', steps: [{ exo: 'Elevated Pike Push Up', r: 10 }, { exo: 'Wall Handstand Push Up Negative', r: 5 }, { exo: 'Wall Handstand Push Up', r: 3 }, { exo: 'Wall Handstand Push Up', r: 8 }], tip: 'Les pike push-ups pieds sur le banc d’abord : la tête descend devant les mains, pas entre.' },
+  { id: 'hspu', name: 'Pompes en équilibre', short: 'Pompes en équilibre', steps: [{ exo: 'Elevated Pike Push Up', r: 10 }, { exo: 'Wall Handstand Push Up Negative', r: 5 }, { exo: 'Wall Handstand Push Up', r: 1 }, { exo: 'Wall Handstand Push Up', r: 3 }, { exo: 'Wall Handstand Push Up', r: 8 }], tip: 'Les pike push-ups pieds sur le banc d’abord : la tête descend devant les mains, pas entre.' },
   { id: 'onearm', name: 'Pompe à une main', short: 'Une main', steps: [{ exo: 'Archer Push Up', r: 6 }, { exo: 'Archer Push Up', r: 12 }, { exo: 'One Arm Push Up', r: 1 }, { exo: 'One Arm Push Up', r: 5 }], tip: 'Pieds très écartés, la main sous l’épaule, le bassin ne tourne pas.' },
   { id: 'pistol', name: 'Pistol squat', short: 'Pistol', steps: [{ exo: 'Assisted Pistol Squats', r: 10 }, { exo: 'Pistol Squat', r: 3 }, { exo: 'Pistol Squat', r: 8 }], tip: 'Tiens-toi à la station de dips au début. Le talon reste collé au sol.' },
   { id: 'planche', name: 'Planche', short: 'Planche', steps: [{ exo: 'Planche Lean', t: 20 }, { exo: 'Planche Lean', t: 45 }, { exo: 'Planche Hold (Tuck)', t: 5 }, { exo: 'Planche Hold (Tuck)', t: 15 }, { exo: 'Full Planche', t: 3 }], tip: 'La plus dure de toutes. Bras tendus, épaules loin devant les mains, dos rond. Des mois de travail : c’est normal.' },
   { id: 'dragon', name: 'Dragon flag', short: 'Dragon flag', steps: [{ exo: 'Hollow Hold', t: 45 }, { exo: 'Hollow Hold', t: 75 }, { exo: 'Dragon Flag', r: 3 }, { exo: 'Dragon Flag', r: 8 }], tip: 'Allongé sur le banc, agrippe-le derrière ta tête. Le corps reste droit des épaules aux pieds.' },
   { id: 'flag', name: 'Drapeau humain', short: 'Drapeau', need: 'un poteau solide', steps: [{ exo: 'Side Plank', t: 60 }, { exo: 'Human Flag', t: 3 }, { exo: 'Human Flag', t: 10 }], tip: 'Il faut un poteau ou des espaliers. La main du bas pousse, celle du haut tire.' },
 ];
+
+// v99 : ses trois figures à lui, en premier dans Progrès et résumées sur l'accueil.
+export const TROIS = [['hand', 'Équilibre'], ['planche', 'Planche'], ['hspu', 'Pompes']].map(([id, mot]) => Object.assign(FIGURES.find((f) => f.id === id), { mot }));
 
 // Ceintures : d'après le nombre d'étapes réussies dans tout le dojo.
 export const BELTS = [
@@ -43,9 +46,11 @@ export const stepOk = (st) => stepVal(st) >= stepGoal(st);
 const stepTxt = (st) => exoName(st.exo) + ' · ' + (st.t ? st.t + ' s' : plural(st.r, 'répétition', 'répétitions'));
 
 export function figStatus(f) {
-  const done = f.steps.filter(stepOk).length;
-  const cur = f.steps.findIndex((s) => !stepOk(s));
-  return { done, cur, all: cur < 0 };
+  // v99 : les étapes vont de la plus facile à la plus dure, donc la plus dure réussie valide toutes celles d'avant.
+  let done = 0;
+  f.steps.forEach((s, i) => { if (stepOk(s)) done = i + 1; });
+  const all = done === f.steps.length;
+  return { done, cur: all ? -1 : done, all };
 }
 export function belt() {
   const n = FIGURES.reduce((s, f) => s + figStatus(f).done, 0);
@@ -56,16 +61,16 @@ export function belt() {
 // ---------- Écran ----------
 function beltSvg(c, w) { return '<svg viewBox="0 0 60 24" width="' + (w || 60) + '" aria-hidden="true"><rect x="2" y="7" width="56" height="9" rx="2" fill="' + c + '" stroke="rgba(255,255,255,0.25)"/><path d="M27 15l-6 9M33 15l6 9" stroke="' + c + '" stroke-width="5" stroke-linecap="round"/><rect x="25" y="5" width="10" height="13" rx="2" fill="' + c + '" stroke="rgba(0,0,0,0.25)"/></svg>'; }
 
-export function dojoView() {
+export function dojoView(mine) {
   const b = belt();
   let h = '<section class="glass card row tint t-gold" style="gap:14px;align-items:center">' + beltSvg(b.c, 64)
     + '<div class="col grow" style="gap:4px"><span class="label violet">Ta ceinture</span><span class="h2">Ceinture ' + b.name.toLowerCase() + '</span>'
     + '<div class="bar gold"><div style="width:' + Math.round((b.next ? (b.n - BELTS[b.i].n) / (b.next.n - BELTS[b.i].n) : 1) * 100) + '%"></div></div>'
     + '<span class="small mut">' + b.n + (b.n > 1 ? ' étapes' : ' étape') + ' sur ' + TOTAL + (b.next ? ' · ceinture ' + b.next.name.toLowerCase() + ' à ' + b.next.n : ' · tu as tout réussi') + '</span></div></section>';
-  h += '<div class="figgrid">' + FIGURES.map((f) => {
+  h += '<div class="figgrid">' + (mine ? TROIS.concat(FIGURES.filter((f) => !TROIS.includes(f))) : FIGURES).map((f) => {
     const s = figStatus(f), st = f.steps[s.all ? f.steps.length - 1 : s.cur];
     return '<button type="button" class="glass figtile' + (s.all ? ' done' : '') + '" data-act="dojo-fig" data-id="' + f.id + '">' + figure(st.exo, 'mini')
-      + '<span style="font-weight:600">' + esc(f.short) + '</span><span class="dots">' + f.steps.map((x, i) => '<i class="' + (stepOk(x) ? 'done' : i === s.cur ? 'current' : '') + '"></i>').join('') + '</span>'
+      + '<span style="font-weight:600">' + esc(f.short) + '</span><span class="dots">' + f.steps.map((x, i) => '<i class="' + (i < s.done ? 'done' : i === s.cur ? 'current' : '') + '"></i>').join('') + '</span>'
       + '<span class="small mut">' + (s.all ? 'Maîtrisée' : 'Étape ' + (s.cur + 1) + ' sur ' + f.steps.length) + '</span></button>';
   }).join('') + '</div>';
   h += '<span class="small dim">Chaque essai noté ici s’ajoute à ta séance « Dojo » du jour, dans l’historique. Une figure réussie en séance compte aussi.</span>';
@@ -79,7 +84,7 @@ function sheetFig(id) {
     + '<div class="figbox">' + figure(st.exo) + '</div>'
     + '<span class="small" style="color:var(--soft)">' + esc(f.tip) + '</span><div class="list">'
     + f.steps.map((x, i) => {
-      const ok = stepOk(x), v = stepVal(x), cur = i === s.cur;
+      const ok = i < s.done, v = stepVal(x), cur = i === s.cur;
       return '<button type="button" class="item" data-act="exo" data-name="' + esc(x.exo) + '"' + (!ok && !cur ? ' style="opacity:0.55"' : '') + '><span class="stepn' + (ok ? ' ok' : '') + '">' + (ok ? '✓' : i + 1) + '</span><div class="col grow" style="gap:2px"><span style="font-weight:600">' + esc(stepTxt(x)) + '</span><span class="small mut">' + (ok ? 'Réussie' : v ? 'Ton record : ' + v + (x.t ? ' s' : '') : 'Pas encore essayé') + '</span></div>' + ICON.chev + '</button>';
     }).join('') + '</div>';
   if (!s.all) {

@@ -10,6 +10,13 @@ import { esc, plural, ACTIONS, ICON, sheet, toast, burst } from './ui.js';
 export const STEP_XP = 50, BOSS_XP = 250;
 const rerender = () => import('./app.js').then((a) => a.render());
 const DIPS = ['Triceps Dip', 'Chest Dip'];
+// v99 : une version plus dure compte aussi pour la version simple (25 pompes déclinées valent bien 20 pompes).
+const PLUS_DUR = {
+  'Push Up': ['Decline Push Up', 'Deficit Push Up', 'Diamond Push Up', 'Clap Push Up', 'Explosive Push Up', 'Archer Push Up', 'One Arm Push Up', 'Pseudo Planche Push Up', 'Ring Push Up', 'Slow Push Up', 'Spiderman Push Up', 'Typewriter Push Up', 'Tiger Bend Push Up'],
+  'Squat (Bodyweight)': ['Jump Squat', 'Goblet Squat', 'Pistol Squat', 'Assisted Pistol Squats'],
+  'Assisted Pistol Squats': ['Pistol Squat'],
+  'Archer Push Up': ['One Arm Push Up'],
+};
 
 // r = répétitions d'affilée (w = lest minimum), t = secondes, run = km (pace = secondes par km au plus), day = pompes dans la journée.
 export const CHAPTERS = [
@@ -66,7 +73,7 @@ export function stepInfo(st) {
     }
     return { v: txt, goal: st.run, ratio: v, run: true };
   }
-  const names = [].concat(st.exo);
+  const names = [].concat(st.exo).flatMap((n) => [n].concat(PLUS_DUR[n] || []));
   let v = 0;
   if (st.w) { for (const [n, w, r] of S.bestW) if (names.includes(n) && w >= st.w) v = Math.max(v, r); }
   else for (const n of names) { const b = S.best[n]; if (b) v = Math.max(v, st.t ? b.t : b.r); }
@@ -87,8 +94,9 @@ export function campaign() {
   const out = []; let open = true;
   for (const c of CHAPTERS) {
     const st = c.steps.map((s, i) => ({ s, i, id: sid(c, i), ok: false }));
+    // v99 : un exploit compte même si son chapitre n'est pas encore ouvert ; seule l'épreuve finale attend son tour.
+    for (const x of st.slice(0, 4)) x.ok = met(x.s);
     if (open) {
-      for (const x of st.slice(0, 4)) x.ok = met(x.s);
       const four = st.slice(0, 4).every((x) => x.ok);
       st[4].ok = four && met(st[4].s);
       st[4].open = four;
@@ -113,7 +121,7 @@ export function checkCamp() {
   if (!state.settings.campSeen) { state.settings.campSeen = 1; save(); setTimeout(() => toast('Campagne : ' + plural(fresh.length, 'étape déjà réussie', 'étapes déjà réussies') + ' grâce à ton historique · +' + xp + ' XP', true), 900); return; }
   burst();
   const boss = fresh.find((x) => x.i === 4);
-  setTimeout(() => toast(boss ? 'Épreuve finale réussie · +' + xp + ' XP' : 'Campagne : ' + stepLabel(fresh[0].s) + ' · +' + xp + ' XP', true), 600);
+  setTimeout(() => toast(boss ? 'Épreuve finale réussie · +' + xp + ' XP' : 'Campagne : ' + (fresh.length > 1 ? fresh.length + ' étapes réussies' : stepLabel(fresh[0].s)) + ' · +' + xp + ' XP', true), 600);
 }
 
 // ---------- Affichage ----------
@@ -131,7 +139,7 @@ function chapHtml(ch, k) {
   let h = '';
     const lock = !ch.open;
     h += '<section class="glass card col chap' + (lock ? ' lock' : '') + (ch.done ? ' won' : '') + '" style="--cc:' + ch.c.col + '">'
-      + '<div class="row between" style="gap:10px"><div class="col" style="gap:2px"><span class="label" style="color:var(--cc)">Chapitre ' + (k + 1) + (ch.done ? ' · terminé' : lock ? ' · fermé' : '') + '</span><span class="h2">' + esc(ch.c.name) + '</span><span class="small mut">' + esc(lock ? 'Bats le épreuve finale du chapitre ' + k + ' pour l’ouvrir.' : ch.c.sub) + '</span></div></div>'
+      + '<div class="row between" style="gap:10px"><div class="col" style="gap:2px"><span class="label" style="color:var(--cc)">Chapitre ' + (k + 1) + (ch.done ? ' · terminé' : lock ? ' · fermé' : '') + '</span><span class="h2">' + esc(ch.c.name) + '</span><span class="small mut">' + esc(lock ? 'S’ouvre après l’épreuve finale du chapitre ' + k + '. Ce que tu réussis d’avance compte déjà.' : ch.c.sub) + '</span></div></div>'
       + '<div class="path">' + ch.st.map((x, i) => {
         const cur = !lock && !x.ok && (i < 4 || x.open) && ch.st.slice(0, i).filter((y) => !y.ok).length === 0;
         const off = lock || (i === 4 && !x.open);

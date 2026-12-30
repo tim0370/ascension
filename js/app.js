@@ -16,7 +16,7 @@ import { weekCard, lundiBanner, weekPlan, goalWord } from './semaine.js';
 import { campNow, checkCamp } from './campagne.js';
 import { monthChCard, paliersCard, duelCard, checkDuels, checkMonth, shareImage } from './defis.js';
 import { dojoView } from './dojo.js';
-import { addCali } from './cali.js';
+import { addCali, maj99, caliOn } from './cali.js';
 import { p30Card, status as p30Status } from './prog30.js';
 import { capCard, ensureCap, bigGoal } from './cap.js';
 import { testCard } from './test.js';
@@ -242,7 +242,7 @@ function viewDefis() {
       + '<section class="glass card tap tint t-teal" role="button" tabindex="0" data-act="quests" style="padding:4px 16px">' + quests.map(questRow).join('') + '</section>';
   }
   if (has) h += head('Défi de la semaine', 't-red') + bossCard() + duelCard();
-  h += head('Ce mois-ci', 't-gold') + (has ? monthChCard() : '') + (simpleMode() ? '' : p30Card()) + (has ? testCard() + seasonCard() : '');
+  if (has || !simpleMode()) h += head('Ce mois-ci', 't-gold') + (has ? monthChCard() : '') + (simpleMode() ? '' : p30Card()) + (has ? testCard() + seasonCard() : '');
   if (has) celebrateSeason();
   if (!simpleMode()) h += head('Campagne', 't-violet', '<button type="button" class="small mut row hdrtap" style="gap:4px" data-act="camp-all">Les 6 chapitres' + ICON.chev + '</button>') + campNow();
   h += head('Figures', 't-pink') + dojoView();
@@ -276,7 +276,7 @@ function sheetUnknown() {
 const GUIDE = [
   ['S’entraîner', [
     ['menu', 'Le bouton rond', 'En bas au milieu de chaque écran. Un toucher ouvre ta séance (un anneau montre où tu en es si elle est commencée). Garde le doigt dessus : un éventail s’ouvre (Course, Progrès, Aujourd’hui, Défis, Menu). Glisse sur un choix et lâche pour y aller, lâche sur le bouton pour annuler.'],
-    ['prog', 'Programme guidé', 'Un Full Body composé pour toi chaque semaine, 45 minutes au plus, et la course le dimanche. La base revient (dips, rowing, pistol, pompes piquées), le reste complète ta semaine. Si tu rates une séance, les suivantes récupèrent le plus important. Chaque exercice a une fourchette de répétitions : quand toutes tes séries touchent le haut, l’app te propose l’étape suivante (lest, variante, descente lente). Rien ne change sans ton accord.'],
+    caliOn() ? ['prog', 'Programme guidé', 'Ta séance de calisthénie, 45 minutes au plus, et la course le dimanche. Chaque série vise un petit cran de plus que la dernière fois.'] : ['prog', 'Programme guidé', 'Un Full Body composé pour toi chaque semaine, 45 minutes au plus, et la course le dimanche. La base revient (dips, rowing, pistol, pompes piquées), le reste complète ta semaine. Si tu rates une séance, les suivantes récupèrent le plus important. Chaque exercice a une fourchette de répétitions : quand toutes tes séries touchent le haut, l’app te propose l’étape suivante (lest, variante, descente lente). Rien ne change sans ton accord.'],
     ['exos', 'Exercices', 'Dans le menu : tous les exercices de l’app avec leur animation. Cherche par nom ou choisis une famille, puis touche un exercice pour voir comment le faire, les erreurs à éviter et tes chiffres.'],
     ['plan', 'Plan de la semaine', 'Tes 7 jours remplis par l’app : séances, course du dimanche, repos. Il se refait tout seul si tu rates un jour.'],
     ['settings', 'Choisir son programme', 'Dans les Réglages : programme complet, programme débutant (3 séances faciles au poids du corps) ou sans programme (tes routines sur l’accueil).'],
@@ -1092,7 +1092,7 @@ initFan({ items: FAN, go: fanGo, tap: () => fanGo({ kind: 'tab', v: petit() && !
 const SUBTABS = {
   defis: [['Jour', ['Quêtes du jour']], ['Semaine', ['Défi de la semaine']], ['Mois', ['Ce mois-ci']], ['Collection', ['Campagne', 'Figures', 'Hauts faits']]],
   course: [['Courses', []], ['Parcours', ['Tes parcours']]],
-  progressP: [['Rang', []], ['Courses', ['Courses']], ['Records', ['Ton histoire', 'Mes records']], ['Corps', ['Ton corps', 'Équilibre du corps', 'Corps']]],
+  progressP: [['Rang', []], ['Figures', ['Tes figures']], ['Courses', ['Courses']], ['Records', ['Ton histoire', 'Mes records']], ['Corps', ['Ton corps', 'Équilibre du corps', 'Corps']]],
   progress: [['Rang', []], ['Corps', ['Ton corps', 'Équilibre du corps', 'Corps']], ['Records', ['Ton histoire', 'Mes records']]],
 };
 function addSecNav() {
@@ -1156,7 +1156,7 @@ export function render() {
   if (ui.tab === 'repas' || ui.tab === 'aventure') ui.tab = 'defis';
   if (ui.tab === 'moi') ui.tab = 'history';
   if (petit()) { // v95 : la course est dans Progrès, les défis sur l'accueil
-    if (ui.tab === 'course') { ui.tab = 'progress'; (ui.subtab = ui.subtab || {}).progress = 1; }
+    if (ui.tab === 'course') { ui.tab = 'progress'; (ui.subtab = ui.subtab || {}).progress = 2; }
     if (ui.tab === 'defis') ui.tab = 'home';
   }
   document.body.classList.toggle('petit', petit());
@@ -1307,7 +1307,8 @@ try {
     save();
   }
 } catch (e) { console.error('v79', e); }
-try { if (addCali(routines())) save(); } catch (e) { console.error('v98', e); }
+try { const a = addCali(routines()), b = maj99(routines()); if (a || b) save(); } catch (e) { console.error('v99', e); }
+Object.assign(ACTIONS, { figures: () => { ui.tab = 'progress'; (ui.subtab = ui.subtab || {}).progress = 1; ui.enter = true; closeSheet(); render(); window.scrollTo(0, 0); } });
 if (state.active) { ui.tab = 'workout'; keepAwake(); }
 // Animation de démarrage (soleil.js : le soleil de l'icône se fait trancher) : seulement à un vrai démarrage, jamais en pleine séance ni juste après une mise à jour.
 try {
