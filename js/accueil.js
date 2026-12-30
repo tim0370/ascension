@@ -9,6 +9,7 @@ import { weekPlan, dayK } from './semaine.js';
 import { forme } from './forme.js';
 import { status as p30Status, dayPlan } from './prog30.js';
 import { souStatus, souName } from './souplesse.js';
+import { caliDue } from './cali.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const jourDe = (ms) => JOURS[(new Date(ms).getDay() + 6) % 7];
@@ -82,6 +83,12 @@ export function accueil(alertes) {
   const mode = type !== 'test' && forme(plan(type, '')).mode === 'leger' ? 'leger' : '';
   const commencer = 'data-hold="soleil-go" data-type="' + type + '" data-mode="' + mode + '" aria-label="Commencer la séance (garde le doigt appuyé)"';
 
+  // v98 : la première séance de calisthénie passe avant le programme, tant qu'elle n'a pas été faite.
+  const cali = !lift && caliDue();
+  if (cali) {
+    return { couche: false, html: '<div class="ac">' + haut(auj + ', environ 40 min', cali.label) + soleil('data-hold="soleil-go" data-id="' + esc(cali.id) + '" aria-label="Commencer la séance (garde le doigt appuyé)"', 'Commencer', 'garde le doigt')
+      + liste(cali.exercises.map((e) => ligne(exoName(e.name), cible(e.name, e.sets))), 'data-act="routine" data-id="' + esc(cali.id) + '" aria-label="Voir la séance en détail"') + defis() + fin + '</div>' };
+  }
   if (t.kind === 'seance' && !lift) {
     return { couche: false, html: '<div class="ac">' + haut(auj + ', environ ' + minutes(plan(type, mode), type === 'test') + ' min' + (mode ? ', allégée' : '') + (t.run ? ', puis la course' : ''), title(type)) + soleil(commencer, 'Commencer', 'garde le doigt')
       + liste(seance(type, mode), 'data-act="prog" aria-label="Voir la séance en détail"') + defis() + fin + '</div>' };
@@ -109,6 +116,6 @@ Object.assign(ACTIONS, {
   'soleil-go': (el) => {
     if (el.classList.contains('tranche')) return;
     el.classList.add('tranche');
-    setTimeout(() => { el.classList.remove('tranche'); ACTIONS['prog-start'](el); }, 220);
+    setTimeout(() => { el.classList.remove('tranche'); ACTIONS[el.dataset.id ? 'start' : 'prog-start'](el); }, 220);
   },
 });

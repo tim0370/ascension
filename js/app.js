@@ -16,6 +16,7 @@ import { weekCard, lundiBanner, weekPlan, goalWord } from './semaine.js';
 import { campNow, checkCamp } from './campagne.js';
 import { monthChCard, paliersCard, duelCard, checkDuels, checkMonth, shareImage } from './defis.js';
 import { dojoView } from './dojo.js';
+import { addCali } from './cali.js';
 import { p30Card, status as p30Status } from './prog30.js';
 import { capCard, ensureCap, bigGoal } from './cap.js';
 import { testCard } from './test.js';
@@ -677,9 +678,11 @@ const rest0 = () => state.settings.rest || 90;
 
 // Liste des nouveautés de la version : montrée une fois après chaque mise à jour, et depuis les réglages.
 // Les nouveautés depuis la dernière version vue (toutes, si plusieurs mises à jour d'un coup).
+// complet : nouveauté réservée au programme complet, cachée à sa sœur.
+const newsOk = (n) => !n.complet || (!state.settings.noProg && !isBeginner());
 function sheetNews(from) {
-  const list = NEWS.filter((n) => typeof from === 'number' && n.v > from);
-  const show = list.length ? list : [NEWS[0]];
+  const all = NEWS.filter(newsOk), list = all.filter((n) => typeof from === 'number' && n.v > from);
+  const show = list.length ? list : [all[0]];
   const check = '<span class="qmark done"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#D8BD82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
   const n = show.reduce((k, x) => k + x.items.length, 0);
   let h = '<div class="col"><span class="label violet">' + (show.length > 1 ? 'Versions ' + show[show.length - 1].v + ' à ' + show[0].v + ' · ' + n + ' nouveautés' : 'Version ' + show[0].v) + '</span><h1 class="h1">' + (show.length > 2 ? 'Grosse mise à jour' : 'Nouveautés') + '</h1></div>';
@@ -1195,7 +1198,7 @@ export function render() {
     const first = state.seenVersion === undefined && !state.workouts.length;
     const from = state.seenVersion;
     state.seenVersion = VERSION; save();
-    if (!first) sheetNews(from);
+    if (!first && NEWS.some((n) => newsOk(n) && !(n.v <= from))) sheetNews(from);
   }
   // Tout premier lancement : la présentation en 3 étapes.
   if (ui.tab === 'home' && !state.workouts.length && !state.settings.onboarded && !$('sheet').firstElementChild) sheetWelcome(0);
@@ -1304,6 +1307,7 @@ try {
     save();
   }
 } catch (e) { console.error('v79', e); }
+try { if (addCali(routines())) save(); } catch (e) { console.error('v98', e); }
 if (state.active) { ui.tab = 'workout'; keepAwake(); }
 // Animation de démarrage (soleil.js : le soleil de l'icône se fait trancher) : seulement à un vrai démarrage, jamais en pleine séance ni juste après une mise à jour.
 try {

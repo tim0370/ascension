@@ -908,6 +908,11 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 98, complet: true, items: [
+    'Ta première séance de calisthénie est sur l’accueil : garde le doigt sur le soleil pour commencer.',
+    'Sous chaque exercice, comment le faire et quoi changer si c’est trop dur. Touche le dessin pour voir le détail.',
+    'Quand elle est faite, elle reste dans « Mes routines ».',
+  ] },
   { v: 97, items: [
     'Le démarrage s’enchaîne avec l’accueil : le soleil se recolle et glisse à sa place, sans coupure.',
     'Un plus beau soleil, le même sur l’accueil et en bas.',

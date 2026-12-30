@@ -126,6 +126,13 @@ export function startWorkout(id, opts) {
   const a = { title: routine ? routine.title : 'Séance libre', label: routine ? routine.label : 'Séance libre', routineId: routine ? routine.id : null, start: Date.now(), view: 'list', idx: 0, setIdx: 0, exercises: [], rest: null };
   if (routine) {
     a.exercises = routine.exercises.map((e, i) => buildExo(e.name, o.express ? e.sets.slice(0, i < 4 ? 2 : 1) : e.sets, routine.title, lestRef(e)));
+    // v98 : consignes, repos et objectifs écrits dans la routine (calisthénie).
+    routine.exercises.forEach((e, i) => {
+      const x = a.exercises[i];
+      if (e.how) x.how = e.how;
+      if (e.rest) x.rest = e.rest;
+      if (routine.fixed) { x.sets = x.sets.map((s, k) => Object.assign({ done: false }, e.sets[k])); x.goals = null; x.coach = e.coach || ''; }
+    });
     if (o.express) { a.express = true; a.label += ' · express'; }
     if (state.settings.warm) a.warm = { i: 0, end: Date.now() + WARMUP[0].secs * 1000 };
   }
