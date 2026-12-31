@@ -144,6 +144,8 @@ const FIG = {
   // Épaules
   'Pike Pushup': { f: [pike([36, 31], [58, G - 0.6], [20, G - 2.4], 18.8), pike([38, 31], [58, G - 0.6], [20, G - 2.4], 13)], m: ['shoulder', 'ua'] },
   'Elevated Pike Push Up': { f: [pike([46, 26], [60, G - 0.6], [30, G - 15], 18.8), pike([47, 25], [60, G - 0.6], [30, G - 15], 13)], m: ['shoulder', 'ua'], eq: [bench(14, 34)] },
+  'Handstand One Foot': { f: HOLD({ h: [46, 21.5], t: 90, a1: { to: [47, G - 0.6] }, l1: [-94, -94], l2: [-80, -80] }, 0.3), m: ['shoulder', 'abs'], eq: [['wall', 40]], sc: 0.84, d: 3.5 },
+  'Freestanding Handstand Hold': { f: HOLD({ h: [46, 21.5], t: 90, a1: { to: [46.4, G - 0.6] }, l1: [-90, -90], l2: [-91, -91] }, 0.3), m: ['shoulder', 'abs'], sc: 0.84, d: 3.5 },
   'Handstand Hold': { f: HOLD({ h: [46, 21.5], t: 90, a1: { to: [47, G - 0.6] }, l1: [-94, -94], l2: [-96, -96] }, 0.3), m: ['shoulder', 'abs'], eq: [['wall', 40]], sc: 0.84, d: 3.5 },
   'Wall Handstand Push Up': { f: [{ h: [46, 21.5], t: 90, a1: { to: [47, G - 0.6] }, l1: [-94, -94], l2: [-96, -96] }, { h: [46, 30], t: 90, a1: { to: [47, G - 0.6], s: 'back' }, l1: [-94, -94], l2: [-96, -96] }], m: ['shoulder', 'ua'], eq: [['wall', 40]], sc: 0.84 },
   'Wall Handstand Push Up Negative': { f: [{ h: [46, 21.5], t: 90, a1: { to: [47, G - 0.6] }, l1: [-94, -94], l2: [-96, -96] }, { h: [46, 30], t: 90, a1: { to: [47, G - 0.6], s: 'back' }, l1: [-94, -94], l2: [-96, -96] }], m: ['shoulder', 'ua'], eq: [['wall', 40]], sc: 0.84, d: 5, kt: [0, 0.82, 1] },

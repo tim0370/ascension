@@ -4,6 +4,7 @@
 import { state, rev, save, exoName } from './store.js';
 import { EXOS } from './data.js';
 import { figure } from './anim.js';
+import { caliOn } from './cali.js';
 import { beep, wakeAudio } from './sound.js';
 import { $, esc, plural, ui, ACTIONS, ICON, sheet, closeSheet, toast, burst } from './ui.js';
 
@@ -11,8 +12,11 @@ const DAY = 864e5;
 const rerender = () => import('./app.js').then((a) => a.render());
 
 // t = secondes à tenir, r = répétitions d'affilée. need = matériel.
+// v100 : ses étapes d'équilibre à lui (avec la calisthénie), jusqu'à 30 s sans appui. Sa sœur garde celles d'avant.
+const HAND_ELLE = [{ exo: 'Wall Walk', r: 3 }, { exo: 'Handstand Hold', t: 20 }, { exo: 'Handstand Hold', t: 45 }, { exo: 'Handstand Hold', t: 75 }];
+const HAND_LUI = [{ exo: 'Handstand Hold', t: 20 }, { exo: 'Handstand Hold', t: 30 }, { exo: 'Handstand One Foot', t: 2 }, { exo: 'Freestanding Handstand Hold', t: 1 }, { exo: 'Freestanding Handstand Hold', t: 5 }, { exo: 'Freestanding Handstand Hold', t: 10 }, { exo: 'Freestanding Handstand Hold', t: 30 }];
 export const FIGURES = [
-  { id: 'hand', name: 'Équilibre sur les mains', short: 'Équilibre', steps: [{ exo: 'Wall Walk', r: 3 }, { exo: 'Handstand Hold', t: 20 }, { exo: 'Handstand Hold', t: 45 }, { exo: 'Handstand Hold', t: 75 }], tip: 'Contre le mur, ventre face au mur, mains à une main du mur. Pousse le sol, regarde entre tes mains.' },
+  { id: 'hand', name: 'Équilibre sur les mains', short: 'Équilibre', get steps() { return caliOn() ? HAND_LUI : HAND_ELLE; }, get tip() { return caliOn() ? 'Pieds contre la pente du toit d’abord. Pousse le sol, corps droit, regarde entre tes mains. Apprends à sortir sur le côté, comme une roue, avant de décoller les deux pieds.' : 'Contre le mur, ventre face au mur, mains à une main du mur. Pousse le sol, regarde entre tes mains.'; } },
   { id: 'crow', name: 'Corbeau', short: 'Corbeau', steps: [{ exo: 'Crow Pose', t: 5 }, { exo: 'Crow Pose', t: 15 }, { exo: 'Crow Pose', t: 30 }], tip: 'Genoux posés sur l’arrière des bras, regarde devant toi, pas tes mains. Un coussin devant ta tête la première fois.' },
   { id: 'lsit', name: 'L-sit', short: 'L-sit', steps: [{ exo: 'Pike Compression Hold', t: 20 }, { exo: 'Tuck L-Sit', t: 10 }, { exo: 'Tuck L-Sit', t: 25 }, { exo: 'L-Sit Hold', t: 10 }, { exo: 'L-Sit Hold', t: 20 }], tip: 'Sur la station de dips ou deux haltères. Épaules basses, bras verrouillés, puis tends les jambes petit à petit.' },
   { id: 'hspu', name: 'Pompes en équilibre', short: 'Pompes en équilibre', steps: [{ exo: 'Elevated Pike Push Up', r: 10 }, { exo: 'Wall Handstand Push Up Negative', r: 5 }, { exo: 'Wall Handstand Push Up', r: 1 }, { exo: 'Wall Handstand Push Up', r: 3 }, { exo: 'Wall Handstand Push Up', r: 8 }], tip: 'Les pike push-ups pieds sur le banc d’abord : la tête descend devant les mains, pas entre.' },
@@ -31,7 +35,7 @@ export const BELTS = [
   { name: 'Blanche', n: 0, c: '#F4F2FB' }, { name: 'Jaune', n: 3, c: '#F2C94C' }, { name: 'Orange', n: 6, c: '#F2994A' },
   { name: 'Verte', n: 10, c: '#4CC59A' }, { name: 'Bleue', n: 15, c: '#4F8BFF' }, { name: 'Marron', n: 21, c: '#8B5A3C' }, { name: 'Noire', n: 28, c: '#1B1726' },
 ];
-const TOTAL = FIGURES.reduce((s, f) => s + f.steps.length, 0);
+const total = () => FIGURES.reduce((s, f) => s + f.steps.length, 0);
 
 const bestOf = {};
 function best(name) {
@@ -66,7 +70,7 @@ export function dojoView(mine) {
   let h = '<section class="glass card row tint t-gold" style="gap:14px;align-items:center">' + beltSvg(b.c, 64)
     + '<div class="col grow" style="gap:4px"><span class="label violet">Ta ceinture</span><span class="h2">Ceinture ' + b.name.toLowerCase() + '</span>'
     + '<div class="bar gold"><div style="width:' + Math.round((b.next ? (b.n - BELTS[b.i].n) / (b.next.n - BELTS[b.i].n) : 1) * 100) + '%"></div></div>'
-    + '<span class="small mut">' + b.n + (b.n > 1 ? ' étapes' : ' étape') + ' sur ' + TOTAL + (b.next ? ' · ceinture ' + b.next.name.toLowerCase() + ' à ' + b.next.n : ' · tu as tout réussi') + '</span></div></section>';
+    + '<span class="small mut">' + b.n + (b.n > 1 ? ' étapes' : ' étape') + ' sur ' + total() + (b.next ? ' · ceinture ' + b.next.name.toLowerCase() + ' à ' + b.next.n : ' · tu as tout réussi') + '</span></div></section>';
   h += '<div class="figgrid">' + (mine ? TROIS.concat(FIGURES.filter((f) => !TROIS.includes(f))) : FIGURES).map((f) => {
     const s = figStatus(f), st = f.steps[s.all ? f.steps.length - 1 : s.cur];
     return '<button type="button" class="glass figtile' + (s.all ? ' done' : '') + '" data-act="dojo-fig" data-id="' + f.id + '">' + figure(st.exo, 'mini')

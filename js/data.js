@@ -38,6 +38,8 @@ export const EXOS = {
   'Elevated Pike Push Up': { fr: 'Pike push-up pieds surélevés', kind: 'reps', g: 'epaules' },
   'Wall Walk': { fr: 'Montée au mur', kind: 'reps', g: 'epaules' },
   'Handstand Hold': { fr: 'Équilibre sur les mains', kind: 'time', g: 'epaules' },
+  'Handstand One Foot': { fr: 'Équilibre, un pied décollé', kind: 'time', g: 'epaules' },
+  'Freestanding Handstand Hold': { fr: 'Équilibre sans appui', kind: 'time', g: 'epaules' },
   'Wall Handstand Push Up Negative': { fr: 'Descente lente en équilibre', kind: 'reps', g: 'epaules' },
   'Wall Handstand Push Up': { fr: 'Pompes en équilibre contre le mur', kind: 'reps', g: 'epaules' },
   'Planche Lean': { fr: 'Planche lean', kind: 'time', g: 'epaules' },
@@ -275,6 +277,7 @@ export const AKA = {
   'Easy Pike Push Up': ['Pompe en pique facile', 'Pompes piquées faciles'],
   'Elevated Pike Push Up': ['Pompe en pique surélevée', 'Pompes en pique pieds surélevés', 'Pompe pike pieds surélevés', 'Pompes piquées pieds surélevés', 'Pompes piquées surélevées', 'Decline Pike Push Up', 'Feet Elevated Pike Push Up'],
   'Wall Walk': ['Marche au mur', 'Wall walks'],
+  'Freestanding Handstand Hold': ['Équilibre libre', 'Équilibre sans mur', 'Freestanding handstand', 'Handstand libre'],
   'Handstand Hold': ['Équilibre', 'Handstand', 'Poirier', 'Équilibre contre le mur', 'Wall Handstand Hold'],
   'Wall Handstand Push Up': ['Pompe en équilibre', 'Handstand Push Up', 'HSPU', 'Pompes en poirier'],
   'Overhead Press (Dumbbell)': ['Développé militaire debout (haltère)', 'Développé épaules debout', 'Standing Overhead Press (Dumbbell)', 'Standing Shoulder Press (Dumbbell)', 'Push press (haltère)'],
@@ -689,6 +692,8 @@ export const FICHES = {
   'Elevated Pike Push Up': { muscles: 'Épaules, triceps', steps: ['Pieds sur le banc, mains au sol, fesses en l’air, corps en V inversé.', 'Descends le sommet de la tête vers le sol, devant les mains.', 'Repousse jusqu’à tendre les bras, hanches toujours hautes.'], erreurs: ['Aplatir le corps, ce qui transforme l’exercice en pompe déclinée.', 'Mettre les mains trop loin du banc.'], facile: 'Pike Pushup', dur: 'Wall Handstand Push Up Negative' },
   'Wall Walk': { muscles: 'Épaules, gainage, confiance à l’envers', steps: ['Pars en position de pompe, pieds contre le mur.', 'Monte les pieds sur le mur pendant que les mains reculent vers lui.', 'Va aussi près du mur que tu peux, puis redescends en marchant.'], erreurs: ['Aller trop près du mur dès le début.', 'Creuser le dos : serre les fesses et le ventre.'], facile: 'Elevated Pike Push Up', dur: 'Handstand Hold' },
   'Handstand Hold': { muscles: 'Épaules, gainage, équilibre', steps: ['Mains au sol à une main du mur, monte les pieds contre le mur.', 'Bras tendus, pousse le sol pour grandir les épaules.', 'Serre les fesses et les abdominaux, respire calmement.'], erreurs: ['Creuser le dos en banane au lieu de rester gainé.', 'Plier les coudes.'], facile: 'Wall Walk', dur: 'Wall Handstand Push Up Negative' },
+  'Handstand One Foot': { muscles: 'Épaules, gainage, équilibre', steps: ['Monte en équilibre, les deux pieds posés contre le mur ou la pente du toit.', 'Stabilise-toi, puis décolle un seul pied et garde-le à côté de l’autre.', 'Change de pied à la série suivante. Ne compte que les secondes avec un pied décollé.'], erreurs: ['Pousser fort avec le pied qui reste posé.', 'Plier les bras.'], facile: 'Handstand Hold', dur: 'Freestanding Handstand Hold' },
+  'Freestanding Handstand Hold': { muscles: 'Épaules, gainage, équilibre', steps: ['Monte avec un appui, puis décolle les deux pieds.', 'Si tu bascules trop loin, vers ton dos, appuie fort les doigts dans le sol. Si tu retombes d’où tu viens, appuie avec la paume.', 'Pour sortir sans tomber : avance une main, tourne sur le côté comme une roue et repose les pieds.'], erreurs: ['Ne pas savoir sortir sur le côté avant de commencer.', 'Se cambrer au lieu de serrer les fesses et les abdominaux.'], facile: 'Handstand One Foot' },
   'Wall Handstand Push Up Negative': { muscles: 'Épaules, triceps', steps: ['En équilibre contre le mur, bras tendus.', 'Descends le plus lentement possible, cinq secondes au moins, jusqu’à poser la tête.', 'Redescends les pieds, puis remonte en équilibre pour la répétition suivante.'], erreurs: ['Se laisser tomber sur la tête : pose un coussin et garde le contrôle.', 'Mains trop larges.'], facile: 'Elevated Pike Push Up', dur: 'Wall Handstand Push Up' },
   'Wall Handstand Push Up': { muscles: 'Épaules, triceps', steps: ['En équilibre contre le mur, mains un peu plus larges que les épaules.', 'Descends jusqu’à frôler le sol avec la tête, coudes vers l’arrière.', 'Repousse jusqu’à verrouiller les bras.'], erreurs: ['Écarter les coudes sur les côtés, ce qui fatigue les épaules.', 'Pousser avec les jambes contre le mur.'], facile: 'Wall Handstand Push Up Negative', dur: 'Handstand Hold' },
   'Planche Lean': { muscles: 'Épaules (avant), poignets, gainage', steps: ['Position de pompe, doigts tournés vers les pieds ou vers l’extérieur.', 'Avance les épaules loin devant les mains, bras tendus.', 'Tiens la position, dos légèrement rond, sans plier les bras.'], erreurs: ['Plier les coudes.', 'Monter trop vite en inclinaison : les poignets doivent s’habituer.'], facile: 'Plank', dur: 'Pseudo Planche Push Up' },
@@ -908,6 +913,11 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 100, items: [
+    'La séance de calisthénie est adaptée à ta chambre : l’équilibre se fait pieds contre la pente du toit, la planche groupée sur tes petites barres, les pompes piquées avec les pieds sur le step.',
+    'Équilibre : après 30 secondes, la séance passe toute seule à « un pied décollé », puis à « sans appui ».',
+    'Figures : l’équilibre a sept étapes, jusqu’à ton but de 30 secondes sans appui.',
+  ] },
   { v: 99, items: [
     'Programme : la calisthénie remplace le Full Body, à chaque séance. Six exercices, 45 minutes au plus, sans rowing inversé.',
     'Chaque série vise un petit cran de plus que la dernière fois.',

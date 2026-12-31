@@ -16,7 +16,7 @@ import { weekCard, lundiBanner, weekPlan, goalWord } from './semaine.js';
 import { campNow, checkCamp } from './campagne.js';
 import { monthChCard, paliersCard, duelCard, checkDuels, checkMonth, shareImage } from './defis.js';
 import { dojoView } from './dojo.js';
-import { addCali, maj99, caliOn } from './cali.js';
+import { addCali, maj99, maj100, caliOn } from './cali.js';
 import { p30Card, status as p30Status } from './prog30.js';
 import { capCard, ensureCap, bigGoal } from './cap.js';
 import { testCard } from './test.js';
@@ -1307,7 +1307,7 @@ try {
     save();
   }
 } catch (e) { console.error('v79', e); }
-try { const a = addCali(routines()), b = maj99(routines()); if (a || b) save(); } catch (e) { console.error('v99', e); }
+try { const a = addCali(routines()), b = maj99(routines()), c = maj100(routines()); if (a || b || c) save(); } catch (e) { console.error('v99', e); }
 Object.assign(ACTIONS, { figures: () => { ui.tab = 'progress'; (ui.subtab = ui.subtab || {}).progress = 1; ui.enter = true; closeSheet(); render(); window.scrollTo(0, 0); } });
 if (state.active) { ui.tab = 'workout'; keepAwake(); }
 // Animation de démarrage (soleil.js : le soleil de l'icône se fait trancher) : seulement à un vrai démarrage, jamais en pleine séance ni juste après une mise à jour.
