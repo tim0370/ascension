@@ -1,7 +1,7 @@
 // L'accueil « Couchant » (v95, son choix du 21/12/2026) : le soleil est le bouton « Commencer ».
 // On garde le doigt dessus, la lame le traverse, il se tranche et la séance s'ouvre. Jour de repos ou séance faite :
 // le soleil est couché et l'écran annonce la suite. Le ciel est dans #soir (index.html), derrière #app.
-import { state, exoName, sorted, setText, measureOf, dur, fr, routines } from './store.js';
+import { exoHistory, isBand, state, exoName, sorted, setText, measureOf, dur, fr, routines } from './store.js';
 import { esc, plural, ACTIONS, ui } from './ui.js';
 import { nextType, testDue, plan, minutes, title, progPlan, progOn } from './programme.js';
 import { preview, nextRoutine, usualTime, startWorkout } from './seance.js';
@@ -9,22 +9,22 @@ import { weekPlan, dayK, soleils } from './semaine.js';
 import { figure } from './anim.js';
 import { render } from './app.js';
 import { forme } from './forme.js';
+import { hausses, top, serie } from './forces.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const jourDe = (ms) => JOURS[(new Date(ms).getDay() + 6) % 7];
 const isRun = (w) => w.exercises.some((e) => e.name === 'Running');
 const kg = (w) => String(Math.round(w * 10) / 10).replace('.', ',') + ' kg';
 
-// « 3 × 4 » et le lest à côté ; « 3 × 9 à 11 » si les séries ne visent pas toutes pareil.
-function cible(name, sets, goals) {
-  const t = measureOf(name) === 'time', f = t ? 't' : 'r';
-  const V = sets.map((s, i) => (goals && goals[i] && goals[i][f]) || s[f] || 0), W = Math.max(0, ...sets.map((s) => s.w || 0));
-  const lo = Math.min(...V), hi = Math.max(...V);
-  return '<b>' + sets.length + ' × ' + (!hi ? 'max' : lo === hi ? hi : lo + ' à ' + hi) + (t && hi ? ' s' : '') + '</b>' + (W ? ' <i>' + kg(W) + '</i>' : '');
-}
 const ligne = (n, v, f) => '<span>' + (f ? '<span class="ac-fig">' + figure(f, 'still') + '</span>' : '') + '<span class="ell">' + esc(n) + '</span><span style="white-space:nowrap">' + v + '</span></span>';
 function liste(rows, attr) { return '<button type="button" class="ac-liste" ' + attr + '>' + rows.join('') + '</button>'; }
-const seance = (type, mode) => preview(progPlan(type, mode)).map((e) => ligne(exoName(e.name), cible(e.name, e.sets, e.goals), e.name));
+// v108 : à droite, la série à battre aujourd'hui ; dessous, ce que tu avais fait. (« 4 × 18 à 31 s » ne se lisait pas.)
+const seance = (type, mode) => preview(progPlan(type, mode)).map((e, k) => {
+  const f = measureOf(e.name) === 'time' ? 't' : 'r', but = Math.max(0, ...e.sets.map((s, i) => (e.goals && e.goals[i] && e.goals[i][f]) || s[f] || 0));
+  const h = exoHistory(e.name).list[0], avant = h && top(e.name, h.sets), w = isBand(e.name) ? 0 : Math.max(0, ...e.sets.map((s) => s.w || 0));
+  return '<span><span class="ac-fig">' + figure(e.name, 'still') + '</span><span class="ell">' + esc(exoName(e.name)) + '<small>' + plural(e.sets.length, 'série', 'séries') + (type === 'test' ? ', ton maximum' : avant ? ', ' + serie(avant, e.name) + ' la dernière fois' : ', première fois') + '</small></span>'
+    + '<span class="ac-but">' + (!k && type !== 'test' ? '<i>à viser</i>' : '') + '<b>' + (but && type !== 'test' ? but + (f === 't' ? ' s' : '') : 'max') + '</b>' + (w ? '<i>' + kg(w) + '</i>' : '') + '</span></span>';
+});
 
 const haut = (sub, t) => '<div class="ac-haut"><span>' + esc(sub) + '</span><h1' + (t.length > 16 ? ' class="long"' : t.length > 10 ? ' class="moyen"' : '') + '>' + esc(t) + '</h1></div>';
 const disque = '<i class="dq"><i class="dm d1"></i><i class="dm d2"></i><i class="lame"></i></i>';
@@ -64,11 +64,11 @@ function sansProgramme(auj, fin) {
   if (w && !choix) {
     const min = Math.round((w.end - w.start) / 60e3), recs = w.exercises.reduce((k, e) => k + e.sets.filter((s) => s.pr).length, 0);
     return { couche: true, html: '<div class="ac">' + haut(auj + (min ? ', ' + min + ' min' : ''), 'C’est fait') + dit(recs ? 'Aujourd’hui' : 'Cette semaine', recs ? plural(recs, 'record battu', 'records battus') : plural(P.doneN, 'séance', 'séances')) + semaine
-      + '<button type="button" class="ac-plus" data-act="detail" data-id="' + esc(w.id) + '">Revoir ta séance du jour</button>' + liste2 + plus + fin + '</div>' };
+      + '<button type="button" class="ac-plus" data-act="detail" data-id="' + esc(w.id) + '">Revoir ta séance du jour</button>' + liste2 + hausses() + plus + fin + '</div>' };
   }
   if (!r) return { couche: false, html: '<div class="ac">' + haut(auj, 'Ta première routine') + soleil('data-act="new-routine"', 'Créer', 'ta liste d’exercices') + liste2 + plus + fin + '</div>' };
   return { couche: false, html: '<div class="ac">' + haut(auj + (r.exercises.length ? ', ' + usualTime(r) : ''), r.label) + (r.exercises.length ? soleil('data-hold="soleil-go" data-id="' + esc(r.id) + '" aria-label="Commencer ' + esc(r.label) + ' (garde le doigt appuyé)"', 'Commencer', 'garde le doigt') : soleil('data-act="edit-routine" data-id="' + esc(r.id) + '"', 'Remplir', 'elle est encore vide'))
-    + semaine + liste2 + plus + fin + '</div>' };
+    + semaine + liste2 + hausses() + plus + fin + '</div>' };
 }
 
 // Rend { html, couche } : couche = soleil couché (repos ou séance faite).
@@ -89,7 +89,7 @@ export function accueil(alertes) {
 
   if (t.kind === 'seance' && !lift) {
     return { couche: false, html: '<div class="ac">' + haut(auj + ', environ ' + minutes(plan(type, mode), type === 'test') + ' min' + (mode ? ', allégée' : '') + (t.run ? ', puis la course' : ''), title(type)) + soleil(commencer, 'Commencer', 'garde le doigt')
-      + soleils(P) + auProgramme(type, 1) + liste(seance(type, mode), 'data-act="prog" aria-label="Voir la séance en détail"') + autres() + fin + '</div>' };
+      + soleils(P) + auProgramme(type, 1) + liste(seance(type, mode), 'data-act="prog" aria-label="Voir la séance en détail"') + hausses() + autres() + fin + '</div>' };
   }
   // Dimanche, séance faite (ou jour de course seule) : il reste la course, que Strava enregistre.
   if (!run && ((t.kind === 'course') || (t.run && lift))) {
@@ -103,10 +103,10 @@ export function accueil(alertes) {
     const r0 = isRun(w) && w.exercises[0].sets[0];
     const rows = r0 ? [ligne('Distance', '<b>' + fr(r0.d || 0) + ' km</b>'), ligne('Temps', '<b>' + dur(r0.t || 0) + '</b>')] : w.exercises.map((e) => ligne(exoName(e.name), e.sets.every((s) => s.r) ? '<b>' + e.sets.map((s) => s.r).join(', ') + '</b>' + (e.sets.some((s) => s.w) ? ' <i>' + kg(Math.max(...e.sets.map((s) => s.w || 0))) + '</i>' : '') : '<b>' + esc(e.sets.map((s) => setText(s, e.name)).join(', ')) + '</b>', e.name));
     return { couche: true, html: '<div class="ac">' + haut(auj + (min ? ', ' + min + ' min' : ''), 'C’est fait') + (recs ? dit('Aujourd’hui', plural(recs, 'record battu', 'records battus')) : dit('Prochaine séance', suite || 'quand tu veux'))
-      + soleils(P) + liste(rows, 'data-act="detail" data-id="' + esc(w.id) + '"') + (recs && suite ? '<span style="font-size:16px;color:var(--mut);margin-top:8px">Prochaine séance ' + esc(suite) + '</span>' : '') + autres() + fin + '</div>' };
+      + soleils(P) + liste(rows, 'data-act="detail" data-id="' + esc(w.id) + '"') + (recs && suite ? '<span style="font-size:16px;color:var(--mut);margin-top:8px">Prochaine séance ' + esc(suite) + '</span>' : '') + hausses() + autres() + fin + '</div>' };
   }
   return { couche: true, html: '<div class="ac">' + haut(auj, 'Repos') + dit('Prochaine séance', suite || 'quand tu veux')
-    + soleils(P) + '<button type="button" class="pill glass wide ac-auj" data-act="prog-start" data-type="' + type + '" data-mode="">La faire aujourd’hui</button>' + auProgramme(type, 1) + liste(seance(type, ''), 'data-act="prog" aria-label="Voir la prochaine séance"') + autres() + fin + '</div>' };
+    + soleils(P) + '<button type="button" class="pill glass wide ac-auj" data-act="prog-start" data-type="' + type + '" data-mode="">La faire aujourd’hui</button>' + auProgramme(type, 1) + liste(seance(type, ''), 'data-act="prog" aria-label="Voir la prochaine séance"') + hausses() + autres() + fin + '</div>' };
 }
 
 Object.assign(ACTIONS, {

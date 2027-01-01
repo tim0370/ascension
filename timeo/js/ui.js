@@ -10,7 +10,7 @@ export const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
 export const toNum = (v) => parseFloat(String(v).replace(',', '.')) || 0;
 
 // Numéro de version affiché dans les réglages. À augmenter avec VERSION dans sw.js et NEWS dans data.js.
-export const VERSION = 107;
+export const VERSION = 108;
 // Vrai quand l'app est ouverte à l'ancienne adresse, à côté du Drengr de sa sœur (…/ascension/timeo/).
 export const chezElle = location.pathname.includes('/ascension/timeo/');
 
@@ -295,9 +295,11 @@ export function setsSummary(sets) {
 // Courbe d'évolution (valeurs de la plus ancienne à la plus récente).
 export function chartSvg(values, unit) {
   const W = 320, H = 110, n = values.length;
-  const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+  const min = Math.min(...values), max = Math.max(...values);
+  // v108 : l'échelle couvre au moins 40 % de la valeur, pour qu'une répétition de plus ne remplisse pas toute la hauteur.
+  const span = Math.max(max - min, Math.abs(max) * 0.4, 1), bas = (max + min) / 2 - span / 2;
   const x = (i) => 8 + (i * (W - 16)) / (n - 1);
-  const y = (v) => 12 + (H - 30) * (1 - (v - min) / span);
+  const y = (v) => 12 + (H - 30) * (1 - (v - bas) / span);
   const pts = values.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1));
   const show = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
   return '<svg role="img" aria-label="Évolution sur ' + n + ' relevés" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto">'

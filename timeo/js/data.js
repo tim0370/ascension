@@ -913,6 +913,19 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 108, items: [
+    'Sous ta séance, « Tu progresses » : tes trois plus belles hausses, avec leur courbe.',
+    'Au programme : le nombre à viser aujourd’hui, et ce que tu avais fait la dernière fois.',
+    'Fin de séance : ton record s’affiche dans le soleil. Une série de plus ne compte plus comme de la force.',
+    'Modifier une routine : touche un exercice pour l’ouvrir, garde le doigt dessus pour le déplacer.',
+    'Progrès s’ouvre sur la vraie question : es-tu plus fort qu’il y a un mois ? Le lest compte dans la courbe.',
+    'Tes records montrent tous tes exercices, même ceux sortis de tes routines.',
+  ], elle: [
+    'Sous tes routines, « Tu progresses » : tes trois plus belles hausses, avec leur courbe.',
+    'Modifier une routine : touche un exercice pour l’ouvrir, garde le doigt dessus pour le déplacer.',
+    'Fin de séance : ton record s’affiche dans le soleil.',
+    'Progrès s’ouvre sur la vraie question : es-tu plus forte qu’il y a un mois ?',
+  ] },
   { v: 107, items: [
     'La séance s’ouvre sur tous tes exercices. Tu touches celui que tu fais.',
     'Un seul gros bouton : « Série faite ». Le chrono est devenu un petit bouton, si tu en as envie.',

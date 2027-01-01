@@ -7,7 +7,7 @@ import { figure } from './anim.js';
 import { progHero, progCard, progDone, progPlan, progOn, modelMin } from './programme.js';
 import { predictions, whenTxt, checkin, dayKey } from './forme.js';
 import { p30Done } from './prog30.js';
-import { monthAgo } from './coach.js';
+import { top as meilleure, ecart, serie, valeur, val } from './forces.js';
 import { camOk } from './camera.js';
 import { TESTS, percentile } from './test.js';
 import { dailyQuests, feats } from './quetes.js';
@@ -413,10 +413,12 @@ function moveTo(i, j) {
 // L'appui doit durer 0,35 s sans bouger, sinon c'est un défilement normal de la page.
 (() => {
   let press = null, drag = null, block = false;
-  const cards = () => [...document.querySelectorAll('.sl .excard')];
+  // Deux listes se glissent : celle de la séance (la page défile) et celle de l'éditeur (la fenêtre défile).
+  const ed = () => !!ui.edit, cont = () => document.querySelector('#sheet .sheet > div'), haut = () => (ed() && cont() ? cont().scrollTop : scrollY);
+  const cards = () => [...document.querySelectorAll(ed() ? '.edl .excard' : '#app .sl .excard')];
   const net = () => { cards().forEach((c) => { c.style.transform = ''; c.classList.remove('drag', 'shift', 'pose'); }); document.body.classList.remove('dragging'); };
   const place = () => {
-    const { el, from: f, rects: R } = drag, dy = drag.y - drag.y0 + scrollY - drag.s0, mid = R[f].top + R[f].height / 2 + dy;
+    const { el, from: f, rects: R } = drag, dy = drag.y - drag.y0 + haut() - drag.s0, mid = R[f].top + R[f].height / 2 + dy;
     el.style.transform = 'translateY(' + dy + 'px) scale(1.02)';
     let to = f;
     for (let k = 0; k < R.length; k++) { const m = R[k].top + R[k].height / 2; if (k > f && mid > m) to = k; if (k < f && mid < m && to === f) to = k; }
@@ -429,7 +431,7 @@ function moveTo(i, j) {
   const bord = () => {
     if (!drag) return;
     const b = drag.y < 120 ? -1 : drag.y > innerHeight - 170 ? 1 : 0;
-    if (b) { const s = scrollY; scrollBy(0, b * 7); if (scrollY !== s) place(); }
+    if (b) { const s = haut(); if (ed()) cont().scrollTop += b * 7; else scrollBy(0, b * 7); if (haut() !== s) place(); }
     requestAnimationFrame(bord);
   };
   const end = (ok) => {
@@ -441,16 +443,16 @@ function moveTo(i, j) {
     if (n === from) cards().forEach((c) => { if (c !== el) c.style.transform = ''; });
     el.classList.add('pose'); el.style.transform = 'translateY(' + d + 'px)';
     drag = null; block = true;
-    setTimeout(() => { block = false; net(); if (n !== from) { moveTo(from, n); render(); } }, 170);
+    setTimeout(() => { block = false; net(); if (n === from) return; if (ed()) { const L = ui.edit.draft.exercises, [x] = L.splice(from, 1); L.splice(n, 0, x); ui.edit.on = -1; sheetEditor(); } else { moveTo(from, n); render(); } }, 170);
   };
   document.addEventListener('pointerdown', (ev) => {
     const el = ev.target.closest && ev.target.closest('.sl .excard');
-    if (!el || ev.target.closest('[data-act="ex-menu"]') || !state.active || drag || block) return;
+    if (!el || ev.target.closest('[data-act="ex-menu"], .edx-c') || !(state.active || ed()) || drag || block) return;
     press = { x: ev.clientX, y: ev.clientY, timer: setTimeout(() => {
       const L = cards(), from = L.indexOf(el);
       if (from < 0) return;
       const rects = L.map((c) => c.getBoundingClientRect());
-      drag = { el, from, to: from, y0: press.y, y: press.y, s0: scrollY, rects, trou: rects.length > 1 ? rects[1].top - rects[0].bottom : 12 };
+      drag = { el, from, to: from, y0: press.y, y: press.y, s0: haut(), rects, trou: rects.length > 1 ? rects[1].top - rects[0].bottom : 12 };
       el.classList.add('drag'); document.body.classList.add('dragging');
       el.style.transform = 'scale(1.02)'; buzz(20); requestAnimationFrame(bord);
     }, 300) };
@@ -494,16 +496,16 @@ export function sheetExo(name) {
     };
     if (f.facile || f.dur) tech += '<div class="row" style="align-items:stretch">' + step(f.facile, 'Plus facile') + step(f.dur, 'Plus dur') + '</div>';
   }
-  if (list.length >= 2) {
-    const values = list.slice(0, 24).reverse().map((x) => Math.max(...x.sets.map((s) => s.r || s.t || 0)));
-    stats += '<div class="exo"><span class="label">Meilleure série de chaque séance</span>' + chartSvg(values, time ? ' s' : ' rép.') + '</div>';
-  }
-  // Force estimée sur une répétition (formule d'Epley, poids du corps compris) : seulement si du lest a été utilisé.
-  if (!time && list.length >= 2 && list.some((x) => x.sets.some((q) => q.w > 0))) {
+  // v108 : dès qu'il y a du lest, la courbe de force (lest compris) passe devant. Celle des répétitions seules descendait
+  // quand tu prenais plus lourd : elle ne garde que les séances au même lest que la dernière.
+  const KG = (x) => Math.max(0, ...x.sets.map((q) => q.w || 0)), leste = !time && list.some((x) => KG(x) > 0);
+  if (leste && !isBand(name) && list.length >= 2) {
     const bwk = (bodyLog()[0] || {}).kg || 65;
     const e1 = list.slice(0, 24).reverse().map((x) => Math.round(Math.max(...x.sets.map((q) => (bwk + (q.w || 0)) * (1 + (q.r || 0) / 30))) - bwk));
-    stats += '<div class="exo"><span class="label">Force estimée sur 1 répétition</span>' + chartSvg(e1, ' kg') + '<span class="small mut">Le lest que tu pourrais porter pour une seule répétition, calculé d’après tes séries (lest et répétitions). Ça monte = tu deviens plus fort, même si tu changes de nombre de répétitions.</span></div>';
+    stats += '<div class="exo"><span class="label">Ta force, lest compris</span>' + chartSvg(e1, ' kg') + '<span class="small mut">Le lest que tu pourrais porter une seule fois, estimé d’après tes séries. Ça monte : tu deviens plus fort.</span></div>';
   }
+  const memes = (leste ? list.filter((x) => KG(x) === KG(list[0])) : list).slice(0, 24).reverse();
+  if (memes.length >= 2) stats += '<div class="exo"><span class="label">' + (leste ? 'Meilleure série ' + (KG(list[0]) ? (isBand(name) ? 'avec le même élastique' : 'à ' + fr(KG(list[0]), 1) + ' kg') : 'sans lest') : 'Meilleure série de chaque séance') + '</span>' + chartSvg(memes.map((x) => Math.max(...x.sets.map((s) => s.r || s.t || 0))), time ? ' s' : ' rép.') + '</div>';
   // Comparé aux garçons de 16 à 19 ans (pompes et dips d'affilée, sans lest).
   const TT = TESTS.find((x) => x.exo === name && !x.timer);
   if (TT && most && !state.settings.noProg) { const bestR = Math.max(0, ...list.flatMap((x) => x.sets.filter((q) => !q.w).map((q) => q.r || 0))); if (bestR) stats += '<div class="exo"><span class="label violet">Par rapport aux garçons de ton âge</span><span style="font-weight:600">Ton record sans lest (' + bestR + ') : mieux que ' + percentile(TT, bestR) + ' % des garçons de 16 à 19 ans</span><span class="small mut">' + (TT.approx ? 'Repère approximatif : il n’existe pas de norme officielle pour cet exercice.' : 'D’après les normes de condition physique pour les 15-19 ans.') + '</span></div>'; }
@@ -590,7 +592,7 @@ function openEditor(type, id) {
     const local = new Date(w.start - new Date(w.start).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     draft = { label: clean(w.title), exercises: JSON.parse(JSON.stringify(w.exercises)), when: local };
   }
-  ui.edit = { type, id, draft };
+  ui.edit = { type, id, draft, on: -1 };
   sheetEditor();
 }
 
@@ -598,35 +600,31 @@ function sheetEditor() {
   const { type, id, draft } = ui.edit;
   const box = document.querySelector('#sheet .sheet > div');
   const scroll = box ? box.scrollTop : 0;
-  const n = draft.exercises.length;
   let h = '<div class="col"><span class="label">' + (type === 'routine' ? (id ? 'Modifier la routine' : 'Nouvelle routine') : 'Modifier la séance') + '</span>'
     + '<input class="textin" id="edit-label" placeholder="Nom" aria-label="Nom" value="' + esc(draft.label) + '" style="margin-top:6px">'
     + (type === 'workout' ? '<label class="col" style="gap:6px;margin-top:8px"><span class="label">Date et heure</span><input class="textin" type="datetime-local" id="edit-date" value="' + esc(draft.when) + '"></label>' : '') + '</div>';
-  h += hint('editeur', 'Flèches = changer l’ordre. « Retirer » enlève l’exercice. La croix au bout d’une ligne enlève la série. « Ajouter un exercice » est tout en bas. N’oublie pas « Enregistrer ».');
-  draft.exercises.forEach((e, ei) => {
-    const kind = e.name === 'Running' ? 'run' : kindOf(e.name);
-    const two = kind !== 'time'; // le lest se note aussi sur les exercices au poids du corps
-    h += '<div class="exo"><div class="row"><span class="grow" style="font-weight:600">' + esc(exoName(e.name)) + '</span>'
-      + '<button type="button" class="iconbtn" data-act="ed-up" data-e="' + ei + '" aria-label="Monter"' + (ei === 0 ? ' disabled' : '') + '>' + ICON.up + '</button>'
-      + '<button type="button" class="iconbtn" data-act="ed-down" data-e="' + ei + '" aria-label="Descendre"' + (ei === n - 1 ? ' disabled' : '') + '>' + ICON.down + '</button>'
-      + '<button type="button" class="pill sm glass" data-act="ed-del-exo" data-e="' + ei + '" style="color:var(--rouge)">Retirer</button></div>';
+  // v108 : une ligne par exercice. On la touche pour l'ouvrir, on garde le doigt dessus pour la déplacer, comme pendant la séance.
+  h += hint('editeur2', 'Touche un exercice pour changer ses séries. Garde le doigt dessus, puis glisse pour le changer de place.');
+  h += '<div class="sl edl">' + draft.exercises.map((e, ei) => {
+    const kind = e.name === 'Running' ? 'run' : kindOf(e.name), on = ui.edit.on === ei;
+    const V = e.sets.map((s) => (kind === 'run' ? (s.d ? fr(s.d) + ' km' : '') : kind === 'time' ? s.t || 0 : s.r || 0)), W = Math.max(0, ...e.sets.map((s) => s.w || 0));
+    const resume = kind === 'run' ? V.filter(Boolean).join(', ') || 'Course' : !V.length ? 'Aucune série' : V.every((v) => v === V[0]) ? V.length + ' × ' + V[0] + (kind === 'time' ? ' s' : '') : V.join(', ') + (kind === 'time' ? ' s' : '');
+    let o = '<div class="excard edx' + (on ? ' cur' : '') + '" data-e="' + ei + '"><button type="button" class="edx-t" data-act="ed-open" data-e="' + ei + '" aria-expanded="' + on + '"><span class="sl-fig">' + figure(e.name, 'still') + '</span><span class="sl-tx"><b>' + esc(exoName(e.name)) + '</b><span class="sl-sets"><i>' + resume + '</i>' + (W && kind !== 'run' ? '<em>' + fr(W, 1) + ' kg</em>' : '') + '</span></span><span class="edx-p" aria-hidden="true"><i></i><i></i><i></i></span></button>';
+    if (!on) return o + '</div>';
+    o += '<div class="edx-c">';
     e.sets.forEach((s, i) => {
-      const at = ' data-e="' + ei + '" data-i="' + i + '"';
-      let fields;
-      if (kind === 'run') fields = '<label class="field"><input inputmode="decimal" data-ef="d"' + at + ' value="' + (s.d ? fr(s.d) : '') + '" aria-label="Distance"><span class="unit">km</span></label><label class="field"><input inputmode="text" data-ef="clock"' + at + ' value="' + (s.t ? clock(s.t) : '') + '" placeholder="min:s" aria-label="Durée"></label>';
-      else if (kind === 'time') fields = '<label class="field"><input inputmode="numeric" data-ef="t"' + at + ' value="' + (s.t || '') + '" aria-label="Durée"><span class="unit">s</span></label>';
-      else fields = '<label class="field"><input inputmode="numeric" data-ef="r"' + at + ' value="' + (s.r || '') + '" aria-label="Répétitions"><span class="unit">rép.</span></label>'
-        + (two ? '<label class="field"><input inputmode="decimal" data-ef="w"' + at + ' value="' + (s.w ? fr(s.w, 1) : '') + '"' + (kind === 'weight' ? '' : ' placeholder="lest"') + ' aria-label="Charge ou lest"><span class="unit">kg</span></label>' : '');
-      h += '<div class="sets ' + (two ? '' : 'one') + '"><span class="idx">' + (i + 1) + '</span>' + fields
-        + '<button type="button" class="iconbtn" data-act="ed-del-set"' + at + ' aria-label="Retirer la série ' + (i + 1) + '">' + ICON.x + '</button></div>';
+      const at = ' data-e="' + ei + '" data-i="' + i + '"', n = (i + 1) + '">';
+      const F = (f, v, mode, aria, unit, ph) => '<label class="field"><input inputmode="' + mode + '" data-ef="' + f + '"' + at + ' value="' + v + '"' + (ph ? ' placeholder="' + ph + '"' : '') + ' aria-label="' + aria + ', série ' + n + (unit ? '<span class="unit">' + unit + '</span>' : '') + '</label>';
+      o += '<div class="edx-s"><span class="idx">' + (i + 1) + '</span>' + (kind === 'run' ? F('d', s.d ? fr(s.d) : '', 'decimal', 'Distance', 'km') + F('clock', s.t ? clock(s.t) : '', 'text', 'Durée', '', 'min:s')
+        : kind === 'time' ? F('t', s.t || '', 'numeric', 'Durée', 'secondes') : F('r', s.r || '', 'numeric', 'Répétitions', 'rép.') + F('w', s.w ? fr(s.w, 1) : '', 'decimal', 'Charge ou lest', 'kg', kind === 'weight' ? '' : 'lest')) + '</div>';
     });
-    if (kind !== 'run') h += '<button type="button" class="pill sm glass wide" data-act="ed-add-set" data-e="' + ei + '">Ajouter une série</button>';
-    h += '</div>';
-  });
-  h += '<button type="button" class="pill glass wide" data-act="ed-add-exo">Ajouter un exercice</button>'
-    + '<div class="row"><button type="button" class="pill glass grow" data-act="close" style="color:var(--mut)">Annuler</button><button type="button" class="pill gold-btn grow" data-act="ed-save">Enregistrer</button></div>';
-  if (type === 'routine' && id) h += '<div class="row"><button type="button" class="pill sm glass grow" data-act="ed-dup">Dupliquer</button><button type="button" class="pill sm glass grow" data-act="ed-del-routine" style="color:var(--mut)">Supprimer</button></div>';
-  sheet(h);
+    if (kind !== 'run') o += '<div class="edx-n"><span>Séries</span><button type="button" class="stepbtn sm" data-act="ed-del-set" data-e="' + ei + '" aria-label="Retirer une série"' + (e.sets.length > 1 ? '' : ' disabled') + '>' + ICON.minus + '</button><b>' + e.sets.length + '</b><button type="button" class="stepbtn sm" data-act="ed-add-set" data-e="' + ei + '" aria-label="Ajouter une série">' + ICON.plus + '</button></div>';
+    return o + '<button type="button" class="edx-x" data-act="ed-del-exo" data-e="' + ei + '">Retirer cet exercice</button></div></div>';
+  }).join('') + '</div>';
+  h += '<button type="button" class="pill glass wide" data-act="ed-add-exo">Ajouter un exercice</button>';
+  if (type === 'routine' && id) h += '<div class="row"><button type="button" class="pill sm glass grow" data-act="ed-dup">Dupliquer la routine</button><button type="button" class="pill sm glass grow" data-act="ed-del-routine" style="color:var(--mut)">La supprimer</button></div>';
+  h += '<div class="bl-fin row"><button type="button" class="pill glass" data-act="close" style="color:var(--soft)">Annuler</button><button type="button" class="pill gold-btn grow big" data-act="ed-save">Enregistrer</button></div>';
+  sheet(h, 1, 'full edit');
   document.querySelector('#sheet .sheet > div').scrollTop = scroll;
 }
 
@@ -677,13 +675,6 @@ function gradeOf(a, w) {
   w.score = Math.round(score);
   return score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 60 ? 'B' : score >= 45 ? 'C' : score >= 30 ? 'D' : 'E';
 }
-// Ce qui fait la note, en chiffres (pour qu'elle ne contredise jamais le reste du bilan).
-function gradeWhy(w) {
-  const p = w.plan;
-  if (!p) return '';
-  return [plural(p.done, 'série', 'séries') + ' sur ' + p.planned, p.goals ? plural(p.hit, 'objectif atteint', 'objectifs atteints') + ' sur ' + p.goals : '', w.prs ? plural(w.prs, 'record', 'records') : '', w.ghost ? (w.ghost.won > w.ghost.lost ? 'duel gagné' : w.ghost.won === w.ghost.lost ? 'duel à égalité' : 'duel perdu') : ''].filter(Boolean).join(' · ');
-}
-const GRADE_TXT = { S: 'Excellente séance.', A: 'Très belle séance.', B: 'Bonne séance.', C: 'Séance correcte.', D: 'Séance en dessous de d’habitude.', E: 'Séance très courte.' };
 
 async function finishWorkout() {
   const a = state.active;
@@ -835,61 +826,34 @@ function sheetSummary(w, label, xpBefore, qNew, fNew) {
   const tierB = Math.min(TIERS, Math.floor(xpB / TIER_XP));
   const before = { into: tierB >= TIERS ? TIER_XP : xpB - tierB * TIER_XP, need: TIER_XP }, after = { into: se.into, need: TIER_XP, tier: se.tier };
   const levelUp = se.tier > tierB;
-  let sets = 0, reps = 0, kg = 0;
-  for (const e of w.exercises) for (const s of e.sets) { sets += 1; reps += s.r || 0; if (!isBand(e.name)) kg += (s.w || 0) * (s.r || 0); }
-  const prev = sorted().find((o) => o.id !== w.id && o.start < w.start && norm(o.title) === norm(w.title));
-  const total = (e) => e.sets.reduce((n, s) => n + (s.r || s.t || 0), 0);
-  const maxW = (e) => (isBand(e.name) ? 0 : Math.max(0, ...e.sets.map((s) => s.w || 0)));
+  const sets = w.exercises.reduce((n, e) => n + e.sets.length, 0);
+  // v108 : un seul grand moment (le nombre dans le soleil), puis la séance ligne par ligne.
+  // On compare les meilleures séries, lest compris. Une série de plus est annoncée comme une série de plus, pas comme de la force.
   const lines = w.exercises.map((e) => {
-    const pe = prev && prev.exercises.find((x) => x.name === e.name);
-    const unit = e.sets[0] && !e.sets[0].r ? ' s' : ' rép.';
-    let delta = '';
-    if (prev && !pe) delta = 'Nouveau';
-    else if (pe) {
-      // Lest plus lourd que la dernière fois : c'est ça le progrès, même avec moins de répétitions.
-      const d = total(e) - total(pe), dw = maxW(e) - maxW(pe), kgs = (x) => String(Math.abs(x)).replace('.', ',') + ' kg';
-      delta = dw > 0 ? '+' + kgs(dw) : d > 0 ? '+' + d + unit : dw < 0 ? '-' + kgs(dw) : d < 0 ? d + unit : 'Pareil';
-    }
-    return { name: e.name, text: e.sets.map((s) => setText(s, e.name)).join(', '), delta, up: delta.charAt(0) === '+', rec: e.sets.some((s) => s.pr) };
+    const old = sorted().find((o) => o.id !== w.id && o.start < w.start && o.exercises.some((x) => x.name === e.name)), pe = old && old.exercises.find((x) => x.name === e.name);
+    const b = meilleure(e.name, e.sets), a = pe && meilleure(e.name, pe.sets), k = pe ? e.sets.length - pe.sets.length : 0;
+    const ec = a && b && !!a.r === !!b.r ? ecart(e.name, a, b) : null, rec = e.sets.find((x) => x.pr);
+    return { name: e.name, b, a, ec, rec: rec && e.sets.filter((x) => x.pr).sort((x, y) => valeur(e.name, y) - valeur(e.name, x))[0], text: e.sets.map((x) => setText(x, e.name)).join(', '),
+      k: k ? Math.abs(k) + ' série' + (Math.abs(k) > 1 ? 's' : '') + (k > 0 ? ' de plus' : ' de moins') : '' };
   });
-  const recs = lines.filter((l) => l.rec);
-  const stat = (k, v) => '<div><span class="num" style="font-size:20px">' + v + '</span><span class="small mut">' + k + '</span></div>';
-
-  // v61 : ce que tu as fait d'abord (records, comparaison), l'XP en petit ; une seule question « comment c'était ».
-  const pl = w.plan || null, short = pl && pl.planned && pl.done / pl.planned < 0.75;
-  const comp = lines.filter((l) => l.delta && l.delta !== 'Nouveau');
-  const ups = comp.filter((l) => l.up).length, downs = comp.filter((l) => l.delta.charAt(0) === '-').length;
-  const fini = !short, mn = Math.round((w.end - w.start) / 60e3);
-  let h = '<div class="sumhead bl">' + scene(fini ? 1 : Math.max(0.15, (pl && pl.planned ? pl.done / pl.planned : 0.5)), '', 'tr') + '<h1>' + (fini ? 'C’est fait' : 'C’est noté') + '</h1><span class="sumline">' + [label, mn ? mn + ' min' : '', plural(sets, 'série', 'séries')].filter(Boolean).map(esc).join(', ') + '</span><span id="xp-count" hidden></span></div>';
+  const gain = (l) => valeur(l.name, l.b) / Math.max(0.01, valeur(l.name, l.a));
+  const recs = lines.filter((l) => l.rec), ups = lines.filter((l) => l.ec && l.ec.sens > 0).sort((a, b) => gain(b) - gain(a));
+  // L'ancien record : ta meilleure série d'avant, à ce lest ou plus lourd. Aucune : c'est le lest lui-même qui est nouveau.
+  const avant = (l) => Math.max(0, ...sorted().filter((o) => o.start < w.start).flatMap((o) => o.exercises.filter((x) => x.name === l.name).flatMap((x) => x.sets.filter((q) => (q.w || 0) >= (l.rec.w || 0)).map(val))));
+  const R = recs.map((l) => ({ l, av: avant(l) })).sort((a, b) => (b.av ? val(b.l.rec) / b.av : 1.5) - (a.av ? val(a.l.rec) / a.av : 1.5));
+  const detail = (r) => (r.av ? serie(r.l.rec, r.l.name) + ', contre ' + r.av + (r.l.rec.r ? '' : ' s') + ' avant' : serie(r.l.rec, r.l.name) + ', jamais porté avant');
+  const pl = w.plan || null, short = pl && pl.planned && pl.done / pl.planned < 0.75, mn = Math.round((w.end - w.start) / 60e3);
+  const star = R[0] || null, up = !star && !short ? ups[0] : null, g = star ? star.l.rec : up ? up.b : null;
+  const titre = star ? (R.length > 1 ? R.length + ' records battus' : 'Record battu') : up ? 'Plus fort qu’avant' : short ? 'C’est noté' : 'C’est fait';
+  let h = '<div class="sumhead bl' + (star ? ' rec' : '') + '">' + scene(short ? Math.max(0.15, pl.done / pl.planned) : 1, '', 'tr').replace('<i class="fo-sol"></i>', '<i class="fo-sol">' + (g ? '<b><span id="bl-n" data-de="' + (star ? star.av : val(up.a)) + '">' + val(g) + '</span><small>' + (g.r ? 'répétition' + (g.r > 1 ? 's' : '') : g.t < 120 ? 'seconde' + (g.t > 1 ? 's' : '') : 'secondes') + '</small></b>' : '') + '</i>')
+    + '<h1>' + titre + '</h1>' + (star ? '<span class="bl-quoi"><b>' + esc(exoName(star.l.name)) + '</b>' + detail(star) + '</span>' : up ? '<span class="bl-quoi"><b>' + esc(exoName(up.name)) + '</b>' + serie(up.b, up.name) + ', contre ' + serie(up.a, up.name) + ' la dernière fois</span>' : '')
+    + '<span class="sumline">' + [label, mn ? mn + ' min' : '', plural(sets, 'série', 'séries') + (short ? ' sur ' + pl.planned : ''), w.grade && !short ? 'note ' + w.grade : ''].filter(Boolean).map(esc).join(', ') + '</span><span id="xp-count" hidden></span></div>';
+  if (R.length > 1) h += '<div class="bl-recs">' + R.slice(1).map((r) => '<div><b>' + esc(exoName(r.l.name)) + '</b><span>' + detail(r) + '</span></div>').join('') + '</div>';
   h += '<section class="bl-q"><span class="h2">Comment c’était ?</span><div class="row" id="feel-row" style="gap:8px">' + feelPills(w) + '</div>'
     + '<details class="feelmore"><summary class="small">Un exercice différent des autres ?</summary><div class="col" id="feel-ex" style="gap:10px;margin-top:10px">' + feelExRows(w) + '</div></details></section>';
-  if (recs.length) {
-    h += '<section class="glass card col sumrec" style="gap:8px"><span class="gold-text h2">' + plural(recs.length, 'record battu', 'records battus') + '</span>'
-      + recs.map((l) => '<div class="row between" style="gap:10px"><span style="font-weight:600">' + esc(exoName(l.name)) + '</span><span class="small mut" style="text-align:right">' + esc(l.text) + '</span></div>').join('') + '</section>';
-  }
-  h += '<span class="label">' + (prev ? 'Par rapport à la dernière fois' : 'Ta séance') + (prev && comp.length ? ' · ' + (ups ? ups + ' en hausse' : 'aucune hausse') + (downs ? ', ' + downs + ' en baisse' : '') : '') + '</span><div class="list">'
-    + lines.map((l) => '<button type="button" class="item" data-act="exo" data-name="' + esc(l.name) + '"><div class="col grow" style="gap:2px;min-width:0"><span style="font-weight:600">' + esc(exoName(l.name)) + '</span><span class="small mut">' + esc(l.text) + '</span></div>'
-      + (l.delta ? '<span class="small ' + (l.up ? 'gold-text' : 'mut') + '" style="font-weight:600;white-space:nowrap">' + l.delta + '</span>' : '') + '</button>').join('') + '</div>';
-  // Le mot du coach, qui dit la même chose que les chiffres au-dessus.
-  try {
-    const ci = checkin(w.start);
-    const t = [];
-    if (short) t.push('Séance raccourcie : ' + plural(pl.done, 'série', 'séries') + ' sur ' + pl.planned + '. Ce qui est fait compte, la prochaine reprendra là où tu en es.');
-    else if (recs.length) t.push(plural(recs.length, 'record', 'records') + ' aujourd’hui.' + (ci && ci.f >= 75 ? ' Ton score du matin (' + ci.f + ') l’annonçait.' : ''));
-    else if (prev && ups && ups >= downs) t.push('Mieux que la dernière fois sur ' + ups + ' exercice' + (ups > 1 ? 's' : '') + ' sur ' + comp.length + ' : la progression continue.');
-    else if (prev && downs > ups) t.push('Un peu en dessous de la dernière fois sur ' + downs + ' exercice' + (downs > 1 ? 's' : '') + (ci && ci.h && ci.h < 7 ? ' : tes ' + String(ci.h).replace('.', ',') + ' h de sommeil y sont sûrement pour quelque chose.' : '. Une séance moyenne ne change rien à la tendance.'));
-    else if (!prev) t.push('Première séance de ce type : ces chiffres sont ton point de départ, la prochaine fois tu verras ce que tu as gagné.');
-    else t.push('Même niveau que la dernière fois : c’est en tenant ce niveau que le prochain record arrive.');
-    if (!w.quick && !w.boss) { const m = monthAgo(w); if (m) t.push(m); }
-    h += '<section class="glass card row" style="gap:12px;align-items:flex-start"><span class="coachav">' + ICON.bolt + '</span><div class="col grow" style="gap:4px"><span class="label violet">' + (petit() ? 'À retenir' : 'Le mot du coach') + '</span><span class="small" style="color:var(--soft)">' + esc(t.join(' ')) + '</span></div></section>';
-  } catch (e) { console.error(e); }
-  if (w.grade && !short) h += '<section class="glass card gradecard g' + w.grade + '"><span class="grade">' + w.grade + '</span><div class="col grow" style="gap:3px"><span class="label">Note de la séance</span><span style="font-weight:600">' + esc(short ? 'Séance raccourcie.' : GRADE_TXT[w.grade]) + '</span><span class="small mut">' + esc(gradeWhy(w)) + '</span></div></section>';
-  if (w.ghost) {
-    const g = w.ghost, win = g.won > g.lost;
-    h += '<section class="glass card col duel' + (win ? ' win' : '') + '" style="gap:8px"><span class="h2">' + (win ? 'Duel gagné contre ton fantôme' : g.won === g.lost ? 'Égalité avec ton fantôme' : 'Ton fantôme gagne cette fois') + '</span>'
-      + '<div class="duelbar"><i style="width:' + Math.round((g.won / g.total) * 100) + '%"></i><b style="width:' + Math.round((g.lost / g.total) * 100) + '%"></b></div>'
-      + '<span class="small mut">Contre toi la dernière fois : ' + plural(g.won, 'série gagnée', 'séries gagnées') + ', ' + plural(g.lost, 'perdue', 'perdues') + (g.total - g.won - g.lost ? ', ' + (g.total - g.won - g.lost) + ' à égalité' : '') + '.</span></section>';
-  }
+  h += '<div class="ac-t"><b>' + (lines.some((l) => l.ec) ? 'Par rapport à la dernière fois' : 'Ta séance') + '</b></div><div class="evs bl-l">' + lines.map((l) => '<button type="button" class="ev" data-act="exo" data-name="' + esc(l.name) + '"><span class="sl-tx"><b>' + esc(exoName(l.name)) + '</b><span>' + esc(l.text) + '</span></span><span class="ev-d">'
+    + (l.ec ? '<em class="s' + l.ec.sens + '">' + l.ec.t + '</em>' : '<em>' + (l.a ? '' : 'Première fois') + '</em>') + (l.k ? '<small>' + l.k + '</small>' : '') + '</span></button>').join('') + '</div>';
+  if (short) h += '<p class="bl-mot">Ce qui est fait compte. La prochaine séance reprendra là où tu en es.</p>';
   if (!petit() && fNew && fNew.length) {
     h += '<section class="glass card col feat-new" style="gap:8px"><span class="label">' + plural(fNew.length, 'haut fait réussi', 'hauts faits réussis') + '</span>'
       + fNew.map((f) => '<div class="row between"><div class="col" style="gap:2px"><span class="h2">' + esc(f.label) + '</span><span class="small mut">Haut fait réussi · +100 XP' + (f.reward.skin ? ' et une couleur d’emblème' : '') + '</span></div></div>').join('') + '</section>';
@@ -913,7 +877,15 @@ function sheetSummary(w, label, xpBefore, qNew, fNew) {
   };
   requestAnimationFrame(tick);
   setTimeout(() => { if (el.isConnected) el.textContent = gained; const b = $('xp-bar'); if (b) b.style.width = Math.round((after.into / after.need) * 100) + '%'; }, 1000);
-  if (recs.length) burst();
+  // Le nombre monte de l'ancien au nouveau pendant que le soleil se lève.
+  const nb = $('bl-n'), de = nb ? +nb.dataset.de : 0, a2 = nb ? +nb.textContent : 0;
+  if (nb && a2 > de && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    nb.textContent = de;
+    const t1 = performance.now() + 650, pas = (t) => { const k = Math.max(0, Math.min(1, (t - t1) / 700)); nb.textContent = Math.round(de + (a2 - de) * (1 - Math.pow(1 - k, 3))); if (k < 1 && nb.isConnected) requestAnimationFrame(pas); };
+    requestAnimationFrame(pas);
+    setTimeout(() => { nb.textContent = a2; }, 1600);
+  }
+  if (recs.length) { setTimeout(burst, 1250); buzz(30); }
   if (levelUp && !petit()) setTimeout(() => levelUp_(after.tier, 'Ta saison du mois avance : ' + (TIERS - after.tier) + ' paliers avant la fin', 'Palier de saison'), 700);
 }
 
@@ -1038,7 +1010,12 @@ export function onInput(t) {
       // "31:40" = 31 min 40 s ; "1:02:30" = 1 h 02 min 30 s ; un nombre seul = des minutes.
       const p = String(t.value).split(':').map(toNum);
       s.t = Math.round(p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : p[0] * 60);
-    } else s[t.dataset.ef] = toNum(t.value);
+    } else {
+      // Dans une routine, changer une série change aussi les suivantes qui avaient le même nombre.
+      const f = t.dataset.ef, old = s[f] || 0, v = toNum(t.value), L = ui.edit.draft.exercises[+t.dataset.e].sets;
+      if (ui.edit.type === 'routine') for (let k = +t.dataset.i + 1; k < L.length && (L[k][f] || 0) === old; k++) { L[k][f] = v; const o = document.querySelector('[data-ef="' + f + '"][data-e="' + t.dataset.e + '"][data-i="' + k + '"]'); if (o) o.value = v || ''; }
+      s[f] = v;
+    }
     return true;
   }
   if (t.dataset.f && state.active && curExo()) { const ex = curExo(), i = +t.dataset.i, v = toNum(t.value); if (t.dataset.f === 'w') setW(ex, i, v); else ex.sets[i][t.dataset.f] = v; save(); return true; }
@@ -1181,7 +1158,7 @@ Object.assign(ACTIONS, {
   'add-exo': (el) => {
     const name = el.dataset.name, p = ui.pick || {};
     closeSheet2();
-    if (p.mode === 'edit' && ui.edit) { ui.edit.draft.exercises.push({ name, sets: defaultSets(name) }); sheetEditor(); const box = document.querySelector('#sheet .sheet > div'); box.scrollTop = box.scrollHeight; return; }
+    if (p.mode === 'edit' && ui.edit) { ui.edit.draft.exercises.push({ name, sets: defaultSets(name) }); ui.edit.on = ui.edit.draft.exercises.length - 1; sheetEditor(); const box = document.querySelector('#sheet .sheet > div'); box.scrollTop = box.scrollHeight; return; }
     const a = state.active;
     const ex = buildExo(name, defaultSets(name), a.title);
     if (p.mode === 'replace') { closeSheet(); unlink(a, p.i); glisse(() => { a.exercises[p.i] = ex; if (a.idx === p.i) a.setIdx = 0; save(); }); return; }
@@ -1229,10 +1206,9 @@ Object.assign(ACTIONS, {
   'edit-routine': (el) => openEditor('routine', el.dataset.id),
   'edit-workout': (el) => openEditor('workout', el.dataset.id),
   'ed-add-set': (el) => { const sets = edExo(el).sets; const last = sets[sets.length - 1] || { r: 8 }; sets.push({ r: last.r || 0, w: last.w || 0, t: last.t || 0 }); sheetEditor(); },
-  'ed-del-set': (el) => { edExo(el).sets.splice(+el.dataset.i, 1); sheetEditor(); },
-  'ed-del-exo': (el) => { ui.edit.draft.exercises.splice(+el.dataset.e, 1); sheetEditor(); },
-  'ed-up': (el) => { const l = ui.edit.draft.exercises, i = +el.dataset.e; if (i > 0) { [l[i - 1], l[i]] = [l[i], l[i - 1]]; sheetEditor(); } },
-  'ed-down': (el) => { const l = ui.edit.draft.exercises, i = +el.dataset.e; if (i < l.length - 1) { [l[i + 1], l[i]] = [l[i], l[i + 1]]; sheetEditor(); } },
+  'ed-del-set': (el) => { const L = edExo(el).sets; if (L.length > 1) L.pop(); sheetEditor(); },
+  'ed-del-exo': (el) => { ui.edit.draft.exercises.splice(+el.dataset.e, 1); ui.edit.on = -1; sheetEditor(); },
+  'ed-open': (el) => { ui.edit.on = ui.edit.on === +el.dataset.e ? -1 : +el.dataset.e; sheetEditor(); },
   'ed-add-exo': () => { ui.pick = { mode: 'edit' }; ui.pickerQuery = ''; ui.pickerFam = ''; sheetPicker(); },
   'ed-save': () => saveEditor(),
   'ed-del-routine': async () => { if (await demande('Supprimer cette routine ?', { texte: 'Tes séances passées restent dans l’historique.', oui: 'Supprimer', danger: true })) { state.routines = routines().filter((r) => r.id !== ui.edit.id); save(); closeSheet(); render(); } },

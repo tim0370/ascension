@@ -1109,9 +1109,9 @@ function sheetMenuLui() {
     + B('bt-w', 'data-tab="progress"', '<span class="bt-tx"><b>Progrès</b><span>' + esc(info.rank.name) + (info.next ? ', ' + pc + ' % vers ' + info.next.letter : '') + '</span><span class="bar"><span style="width:' + Math.max(4, pc) + '%"></span></span></span><span class="bt-sol"><i>' + info.rank.letter + '</i></span>')
     + B('', 'data-tab="history"', points() + '<b>Historique</b><span>' + plural(n, 'séance', 'séances') + '</span>')
     + (progOn() ? B('', 'data-act="figures"', vg('Handstand Hold') + '<b>Figures</b><span>' + plural(fg, 'étape', 'étapes') + ' sur ' + ft + '</span>') : B('', 'data-act="body"', '<em>' + (bodyLog().length ? fr(bodyLog()[0].kg, 1) + '<small> kg</small>' : '—') + '</em><b>Poids</b><span>' + (bodyLog().length ? 'ta dernière pesée' : 'à noter') + '</span>'))
-    + B('', 'data-act="porte" data-i="3"', '<em>' + car.pompes.toLocaleString('fr-FR') + '</em><b>Records</b><span>pompes en tout</span>')
+    + B('', 'data-act="porte" data-i="4"', '<em>' + car.pompes.toLocaleString('fr-FR') + '</em><b>Records</b><span>pompes en tout</span>')
     + B('', 'data-tab="exos"', vg('Pistol Squat') + '<b>Exercices</b><span>' + Object.keys(EXOS).length + ' mouvements</span>')
-    + B('', 'data-act="porte" data-i="2"', '<em>' + fr(car.km, 1) + '<small> km</small></em><b>Courses</b><span>avec Strava</span>')
+    + B('', 'data-act="porte" data-i="3"', '<em>' + fr(car.km, 1) + '<small> km</small></em><b>Courses</b><span>avec Strava</span>')
     + B('', 'data-act="bilan"', '<em class="mot">' + mois + '</em><b>Bilan du mois</b><span>en plein écran</span>')
     + '</div></div>', 1, 'full menu mnl');
 }
@@ -1167,7 +1167,7 @@ initFan({ items: FAN, go: fanGo, tap: () => fanGo(roleFab() === 'menu' ? { kind:
 const SUBTABS = {
   defis: [['Jour', ['Quêtes du jour']], ['Semaine', ['Défi de la semaine']], ['Mois', ['Ce mois-ci']], ['Collection', ['Campagne', 'Figures', 'Hauts faits']]],
   course: [['Courses', []], ['Parcours', ['Tes parcours']]],
-  progressP: [['Rang', []], ['Figures', ['Tes figures']], ['Courses', ['Courses']], ['Records', ['Ton histoire', 'Mes records']]],
+  progressP: [['Force', []], ['Rang', ['Ton rang']], ['Figures', ['Tes figures']], ['Courses', ['Courses']], ['Records', ['Ton histoire', 'Mes records']]],
   progress: [['Rang', []], ['Corps', ['Ton corps', 'Équilibre du corps', 'Corps']], ['Records', ['Ton histoire', 'Mes records']]],
 };
 function addSecNav() {
@@ -1231,7 +1231,7 @@ export function render() {
   if (ui.tab === 'repas' || ui.tab === 'aventure') ui.tab = 'defis';
   if (ui.tab === 'moi') ui.tab = 'history';
   if (petit()) { // v95 : la course est dans Progrès, les défis sur l'accueil
-    if (ui.tab === 'course') { ui.tab = 'progress'; (ui.subtab = ui.subtab || {}).progress = 2; }
+    if (ui.tab === 'course') { ui.tab = 'progress'; (ui.subtab = ui.subtab || {}).progress = 3; }
     if (ui.tab === 'defis') ui.tab = 'home';
     if (ui.tab === 'workout' && !state.active) ui.tab = 'home'; // v105 : la séance du jour est l'écran d'ouverture, un seul écran
   }
@@ -1384,7 +1384,7 @@ try {
   }
 } catch (e) { console.error('v79', e); }
 try { const a = addCali(routines()), b = maj99(routines()), c = maj100(routines()); if (a || b || c) save(); } catch (e) { console.error('v99', e); }
-Object.assign(ACTIONS, { figures: () => { ui.tab = 'progress'; (ui.subtab = ui.subtab || {}).progress = 1; ui.enter = true; closeSheet(); render(); window.scrollTo(0, 0); } });
+Object.assign(ACTIONS, { figures: () => { ui.tab = 'progress'; (ui.subtab = ui.subtab || {}).progress = 2; ui.enter = true; closeSheet(); render(); window.scrollTo(0, 0); } });
 if (state.active) { ui.tab = 'workout'; keepAwake(); }
 // Animation de démarrage (soleil.js : le soleil de l'icône se fait trancher) : seulement à un vrai démarrage, jamais en pleine séance ni juste après une mise à jour.
 try {

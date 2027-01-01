@@ -14,6 +14,7 @@ import { viewCourse } from './course.js';
 import { measuresCard } from './mesures.js';
 import { careerTotals } from './bilan.js';
 import { analyseCard } from './analyse.js';
+import { viewForce } from './forces.js';
 
 let photos = null; // chargées une fois, puis gardées en mémoire
 
@@ -81,11 +82,10 @@ function sheetRank() {
   let h = '<div class="row" style="gap:14px">' + rankSvg(info.rank.letter) + '<div class="col grow"><span class="label" style="color:var(--gold)">Ton rang</span><span class="h1">Rang ' + info.rank.letter + ' · ' + esc(info.rank.name) + '</span>'
     + '<span class="small mut">Ton rang est la moyenne de tes 5 qualités. Fais monter la plus faible pour monter vite.</span></div></div>';
   h += radarSvg(info.q);
-  h += '<div class="list">' + info.q.map((x) => '<button type="button" class="item" data-act="quality" data-id="' + x.id + '"><span class="qletter">' + x.letter + '</span><span class="grow" style="font-weight:600">' + esc(x.name) + '</span><span class="small mut">' + (x.score >= 6 ? 'Max' : Math.round(x.frac * 100) + ' %') + '</span>' + ICON.chev + '</button>').join('') + '</div>';
+  h += '<div class="list">' + info.q.map((x) => '<button type="button" class="item" data-act="quality" data-id="' + x.id + '"><span class="qletter">' + x.letter + '</span><span class="grow" style="font-weight:600">' + esc(x.name) + '</span><span class="small mut">' + (x.none ? 'Pas encore mesurée' : x.score >= 6 ? 'Max' : Math.round(x.frac * 100) + ' %') + '</span>' + ICON.chev + '</button>').join('') + '</div>';
   if (info.next) {
     const weak = info.q.slice().sort((a, b) => a.score - b.score)[0];
-    const need = Math.max(0.1, Math.round((1 - info.ratio) * 5 * 10) / 10);
-    h += '<div class="exo"><span class="label violet">Pour le rang ' + info.next.letter + '</span><span style="color:var(--soft)">Gagne encore ' + fr(need, 1) + ' lettre' + (need > 1 ? 's' : '') + ' en tout sur tes 5 qualités. La plus faible : ' + esc(weak.name.toLowerCase()) + ' (' + weak.letter + '), c’est elle qui monte le plus vite.</span></div>';
+    h += '<div class="exo"><span class="label violet">Pour le rang ' + info.next.letter + '</span><span style="color:var(--soft)">Travaille d’abord ' + ({ force: 'la force', explo: 'l’explosivité', vitesse: 'la vitesse', endu: 'l’endurance', maitrise: 'la maîtrise' })[weak.id] + ' (' + weak.letter + ') : c’est ta qualité la plus basse, donc celle qui fait monter ton rang le plus vite.</span></div>';
     h += '<span class="label">Défis du rang ' + info.next.letter + ' · ' + info.passed + ' sur ' + info.tests.length + '</span>';
     for (const t of info.tests) {
       h += '<button type="button" class="exo" style="text-align:left;width:100%"' + (t.exo ? ' data-act="exo" data-name="' + esc(t.exo) + '"' : ' data-act="run"') + '>'
@@ -146,16 +146,17 @@ function sheetTree(id) {
 export function hevyCard() {
   if (state.workouts.some(isHevy) || state.settings.noHevy) return '';
   return '<section class="glass card col hevycard tint t-orange" style="gap:12px"><div class="row" style="gap:12px;align-items:flex-start"><span class="ico">' + ICON.stack + '</span><div class="col grow" style="gap:3px"><span style="font-weight:700">Ton passé chez Hevy ne compte pas encore</span>'
-    + '<span class="small mut">Rang, records, pompes à vie, parcours : tout sera recalculé depuis ta toute première séance.</span></div></div>'
+    + '<span class="small mut">Rang, records, pompes à vie, parcours : tout sera recalculé depuis ta toute première séance.</span></div></div>'
     + '<div class="row" style="gap:8px"><button type="button" class="pill glass" data-act="no-hevy">Pas de Hevy</button><button type="button" class="pill gold-btn grow" data-act="hevy-how">Importer Hevy</button></div></section>';
 }
 
 export function viewProgress() {
   const info = rankInfo();
   let h = '<div class="col" style="gap:2px"><span class="small mut">' + plural(state.workouts.filter((w) => !w.quick).length, 'séance', 'séances') + ' au total</span><h1 class="h1">Progrès</h1></div>';
+  const sh = (t, c) => '<div class="sechead"><span class="h2 row" style="gap:10px"><i class="secdot ' + c + '"></i>' + t + '</span></div>';
+  h += viewForce() + sh('Ton rang', 't-gold');
   h += hint('progres', 'Ton rang vient de tes 5 qualités (force, explosivité, vitesse, endurance, maîtrise), calculées d’après tes meilleures séries. Touche n’importe quelle carte pour voir le détail.');
   if (!petit()) h += hevyCard();
-  const sh = (t, c) => '<div class="sechead"><span class="h2 row" style="gap:10px"><i class="secdot ' + c + '"></i>' + t + '</span></div>';
   h += rankCard(info);
   // v87 : l'XP (le niveau a disparu) : tout ce que tu as gagné, et ce mois-ci dans la saison.
   if (!petit() && state.workouts.length) { const se = season(); h += '<section class="glass card row tap tint t-gold" role="button" tabindex="0" data-act="level" style="gap:14px;align-items:center"><div class="col grow" style="gap:2px;min-width:0"><span class="label" style="color:var(--gold)">Ton XP</span><span class="h2 gold-text">' + totalXp().toLocaleString('fr-FR') + ' XP</span><span class="small mut">Ce mois-ci : ' + se.xp.toLocaleString('fr-FR') + ' XP · palier ' + se.tier + ' sur 30 de la saison</span></div>' + ICON.chev + '</section>'; }
@@ -169,7 +170,9 @@ export function viewProgress() {
     + '<div class="rangs">' + L('data-act="bilan"', 'Bilan du mois', 'Ton mois en plein écran') + L('data-act="parcours"', 'Mon parcours', 'Tes grands moments depuis le début') + '</div>';
   // Tableau des records : la meilleure série de chaque exercice de tes routines actuelles.
   const mine = [];
+  // v108 : tes routines d'abord, puis tout ce que tu as déjà fait (avant, un exercice sorti de tes routines perdait son record).
   for (const r of routines()) for (const e of r.exercises) if (!mine.includes(e.name)) mine.push(e.name);
+  for (const w of sorted()) for (const e of w.exercises) if (e.name !== 'Running' && !mine.includes(e.name)) mine.push(e.name);
   const rows = mine.map((n) => ({ n, h: exoHistory(n) })).filter((x) => x.h.most);
   if (rows.length) {
     h += '<div class="sec"><span class="h2 row" style="gap:10px"><i class="secdot t-gold"></i>Mes records</span><span class="small mut">' + plural(rows.length, 'exercice', 'exercices') + '</span></div><section class="glass card list tint t-gold" style="padding:4px 16px">'
