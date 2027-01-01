@@ -4,7 +4,7 @@ import { CALI, caliOn, caliPrep } from './cali.js';
 import { EXOS, FICHES, WARMUP, GROUPES, AKA } from './data.js';
 import { soleils, weekCard } from './semaine.js';
 import { figure } from './anim.js';
-import { progHero, progCard, progDone, progPlan, progOn, stepEntry, stepUp, nextStep, curStep, stepDesc, STEPS, modelMin } from './programme.js';
+import { progHero, progCard, progDone, progPlan, progOn, modelMin } from './programme.js';
 import { predictions, whenTxt, checkin, dayKey } from './forme.js';
 import { p30Done } from './prog30.js';
 import { monthAgo } from './coach.js';
@@ -18,7 +18,7 @@ import { petit,
   state, save, exoName, lastSets, kindOf, sorted, xpOf, totalXp, levelInfo, countPrs, isRecord, bestBefore,
   fr, dur, clock, dateFr, setText, isBand, exoHistory, routines, measureOf, lestOf, restOf, setPref, prefOf,
 } from './store.js';
-import { scene, demande, hint, buzz, $, esc, norm, clean, plural, toNum, ui, ACTIONS, ICON, checkDark, toast, sheet, closeSheet, closeSheet2, closeBtn, burst, recordFx, setsSummary, chartSvg, xpFly, levelUp as levelUp_ } from './ui.js';
+import { scene, demande, hint, buzz, $, esc, norm, clean, plural, toNum, ui, ACTIONS, ICON, checkDark, toast, toastUndo, sheet, closeSheet, closeSheet2, closeBtn, burst, recordFx, setsSummary, chartSvg, xpFly, levelUp as levelUp_ } from './ui.js';
 import { render, sheetDetail } from './app.js';
 
 const curExo = () => state.active && state.active.exercises[state.active.idx];
@@ -222,7 +222,7 @@ export function preview(p) {
   return L;
 }
 export function startPlan(p) {
-  const a = { title: p.title, label: p.label, routineId: null, start: Date.now(), view: 'focus', idx: 0, setIdx: 0, rest: null, prog: p.prog,
+  const a = { title: p.title, label: p.label, routineId: null, start: Date.now(), view: 'list', idx: 0, setIdx: 0, rest: null, prog: p.prog,
     exercises: p.exercises.map((e) => Object.assign(buildExo(e.name, e.sets, p.title, lestRef(e)), e.bloc ? { bloc: e.bloc } : {}, e.alt ? { alt: e.alt } : {}, e.ss ? { ss: true } : {})) };
   if (!p.test) p.exercises.forEach((pe, i) => { if (pe.cali) caliPrep(a.exercises[i], pe); else if (pe.step) stepify(a.exercises[i], pe); });
   // Re-test : au poids du corps, et sans objectif affiché (c'est ton max du jour).
@@ -298,18 +298,16 @@ function viewList(a) {
   let h = '<div class="sl-haut"><button type="button" class="sl-rond" data-tab="home" aria-label="Accueil">' + ICON.back + '</button><span class="num" id="elapsed">' + clock((Date.now() - a.start) / 1000) + '</span></div>'
     + '<div class="col" style="gap:12px"><h1 class="h1">' + esc(a.label) + '</h1>' + segments(a) + '<span class="sl-etat">' + (fini ? 'Toutes les séries sont faites' : done ? done + ' sur ' + plural(total, 'série', 'séries') : plural(a.exercises.length, 'exercice', 'exercices') + ', ' + plural(total, 'série', 'séries')) + '</span></div>';
   h += feelCard(a);
-  h += hint('seance', 'Touche un exercice pour le faire. Garde le doigt dessus puis glisse pour le changer de place. Le + entre deux exercices en ajoute un.');
+  h += hint('seance', 'Touche un exercice pour le faire. Garde le doigt dessus puis glisse pour le changer de place.');
   if (a.tip) h += '<span class="small" style="color:var(--violet-soft)">' + esc(a.tip) + '</span>';
   h += '<div class="sl">' + a.exercises.map((e, i) => {
     const d = exDone(e), w = Math.max(0, ...e.sets.map((s) => s.w || 0));
-    return '<button type="button" class="ins" data-act="picker" data-at="' + i + '" aria-label="Ajouter un exercice ici">' + ICON.plus + '</button>'
-      + '<section class="excard tap' + (i === cur ? ' cur' : '') + (d ? ' done' : '') + '" role="button" tabindex="0" data-act="goto" data-i="' + i + '"><span class="sl-fig">' + figure(e.name, i === cur ? '' : 'still') + (d ? '<i>' + ICON.check + '</i>' : '') + '</span>'
+    return '<section class="excard tap' + (i === cur ? ' cur' : '') + (d ? ' done' : '') + '" role="button" tabindex="0" data-act="goto" data-i="' + i + '"><span class="sl-fig">' + figure(e.name, i === cur ? '' : 'still') + (d ? '<i>' + ICON.check + '</i>' : '') + '</span>'
       + '<span class="sl-tx"><b>' + esc(exoName(e.name)) + '</b><span class="sl-sets">' + e.sets.map((s) => '<i class="' + (s.done ? 'ok' : '') + (s.pr ? ' pr' : '') + '">' + chipLabel(e.name, s) + '</i>').join('') + (w ? '<em>' + fr(w, 1) + ' kg</em>' : '') + '</span>' + (e.ss ? '<span class="small violet">enchaîné avec le suivant</span>' : '') + '</span>'
       + '<button type="button" class="sl-plus" data-act="ex-menu" data-i="' + i + '" aria-label="Options de ' + esc(exoName(e.name)) + '">' + ICON.more + '</button></section>';
   }).join('') + '<button type="button" class="ins fin" data-act="picker" data-at="' + a.exercises.length + '">' + ICON.plus + 'Ajouter un exercice</button></div>';
-  h += '<button type="button" class="sl-quit" data-act="cancel">Abandonner la séance</button><div style="height:120px"></div>';
-  const fin = '<button type="button" class="pill wide big holdbtn ' + (fini ? 'gold-btn' : 'glass') + '" data-hold="finish" aria-label="Terminer la séance (garde le doigt appuyé)"><span class="holdtxt">' + (fini ? 'Garde le doigt pour terminer' : 'Terminer') + '</span></button>';
-  h += '<div class="sl-bas' + (fini || cur < 0 ? '' : ' deux') + '">' + (fini || cur < 0 ? '' : fin) + (fini || cur < 0 ? fin : '<button type="button" class="pill gold-btn wide big" data-act="goto" data-i="' + cur + '">' + (done ? 'Continuer' : 'Commencer') + '</button>') + '</div>';
+  // v107 : en bas, seulement « Terminer » et « Abandonner ». On commence en touchant un exercice.
+  h += '<div style="height:150px"></div><div class="sl-bas"><button type="button" class="pill wide big ' + (fini ? 'gold-btn' : 'glass') + '" data-act="finish">Terminer</button><button type="button" class="sl-quit" data-act="cancel">Abandonner la séance</button></div>';
   return h;
 }
 // Un trait par série, groupés par exercice : où on en est, d'un coup d'œil.
@@ -338,88 +336,67 @@ function viewFocus(a) {
   const cle = a.idx + '|' + a.setIdx, tenue = !!a.chrono && s && !s.done, mesure = time && a.mesure === cle;
   const moins = (d, l, cls) => '<button type="button" class="stepbtn' + (cls || '') + '" data-act="step" data-f="' + d + '" data-d="-' + (d === 'w' ? 1 : step) + '" aria-label="Moins' + l + '">' + ICON.minus + '</button>';
   const plus = (d, l, cls) => '<button type="button" class="stepbtn' + (cls || '') + '" data-act="step" data-f="' + d + '" data-d="' + (d === 'w' ? 1 : step) + '" aria-label="Plus' + l + '">' + ICON.plus + '</button>';
-  const ligne = [but ? (time ? 'Vise ' : 'Vise ') + but + unit : '', ex.prev ? 'dernière fois ' + esc(ex.prev) : 'première fois'].filter(Boolean).join(', ');
+  const G = ex.ghost || [], memeKg = G.length && G.every((x) => (x.w || 0) === (G[0].w || 0)); // « dernière fois 12, 8, 7 » : les kilos ne sont répétés que s'ils changent
+  const ligne = [but ? 'Vise ' + but + unit : '', G.length ? (but ? 'dernière fois ' : 'Dernière fois ') + (memeKg ? G.map((x) => (time ? x.t : x.r) || 0).join(', ') + unit + (G[0].w ? ' à ' + fr(G[0].w, 1) + ' kg' : '') : esc(ex.prev)) : but ? '' : 'Première fois'].filter(Boolean).join(', ');
   let h = '<div class="fo' + (tenue ? ' tenue' : '') + '"><div class="fo-haut"><button type="button" class="sl-rond" data-act="list" aria-label="Toute la séance">' + ICON.back + '</button>' + segments(a) + '<button type="button" class="sl-rond" data-act="ex-menu" data-i="' + a.idx + '" aria-label="Options de l’exercice">' + ICON.more + '</button></div>'
     + '<div class="fo-ciel"><i class="fo-sol"></i><div class="fo-fig">' + figure(ex.name) + '</div></div>'
     + (tenue ? '' : '<button type="button" class="fo-aide" data-act="ex-how" data-i="' + a.idx + '">Comment faire</button>')
     + '<div class="fo-bas">' + (feelCard(a) || '')
     + '<h1 class="fo-nom' + (nom.length > 22 ? ' long' : '') + '">' + esc(nom) + '</h1>';
   if (s) {
-    h += '<div class="chips fo-sets">' + ex.sets.map((x, k) => '<button type="button" class="chip' + (x.done ? ' done' : '') + (k === a.setIdx ? ' sel' : '') + (x.pr ? ' pr' : '') + '" data-act="sel-set" data-i="' + k + '" aria-label="Série ' + (k + 1) + (x.done ? ', faite' : '') + '">' + (x.done || k === a.setIdx ? chipLabel(ex.name, x) : k + 1) + '</button>').join('')
-      + '<button type="button" class="chip plus" data-act="add-set" aria-label="Ajouter une série">' + ICON.plus + '</button></div>';
+    h += '<div class="fo-rang"><button type="button" class="fo-pm" data-act="set-moins" aria-label="Retirer une série"' + (ex.sets.length > 1 && ex.sets.some((x) => !x.done) ? '' : ' disabled') + '>' + ICON.minus + '</button><div class="chips fo-sets' + (ex.sets.length > 6 ? ' bcp' : '') + '">' + ex.sets.map((x, k) => '<button type="button" class="chip' + (x.done ? ' done' : '') + (k === a.setIdx ? ' sel' : '') + (x.pr ? ' pr' : '') + '" data-act="sel-set" data-i="' + k + '" aria-label="Série ' + (k + 1) + (x.done ? ', faite' : '') + '">' + (x.done || k === a.setIdx ? chipLabel(ex.name, x) : k + 1) + '</button>').join('')
+      + '</div><button type="button" class="fo-pm" data-act="add-set" aria-label="Ajouter une série">' + ICON.plus + '</button></div>';
     h += '<div class="fo-nb">' + (tenue ? '' : moins(f, '')) + '<label><input class="bignum" inputmode="numeric" data-f="' + f + '" data-i="' + a.setIdx + '" value="' + (s[f] || 0) + '" aria-label="' + (time ? 'Secondes' : 'Répétitions') + '"' + (tenue ? ' readonly' : '') + '><span id="fo-u">' + (time ? 'secondes' : 'répétitions') + '</span></label>' + (tenue ? '' : plus(f, '')) + '</div>';
     h += '<span class="fo-but">' + (tenue ? (but ? 'Vise ' + but + ' s' : 'Tiens le plus longtemps possible') : s.done && s.pr ? 'Record battu' : ligne) + '</span>';
     if (lest && !tenue) h += '<div class="fo-lest">' + moins('w', ' de lest', ' sm') + '<label><input class="midnum" inputmode="decimal" data-f="w" data-i="' + a.setIdx + '" value="' + (s.w ? fr(s.w, 1) : 0) + '" aria-label="' + (isBand(ex.name) ? 'Force de l’élastique' : 'Lest') + ' en kilos"><span>kg</span></label>' + plus('w', ' de lest', ' sm') + '</div>';
     h += '<div class="fo-act">';
     if (s.done) h += '<button type="button" class="pill glass wide big" data-act="unvalidate">Corriger cette série</button>' + (exDone(ex) && a.idx < n - 1 ? '<button type="button" class="fo-lien" data-act="goto" data-i="' + (a.idx + 1) + '">Exercice suivant</button>' : '<button type="button" class="fo-lien" data-act="list">Toute la séance</button>');
     else if (tenue) h += '<button type="button" class="pill gold-btn wide big" data-act="chrono">J’ai lâché</button>';
-    else if (time && !mesure) h += '<button type="button" class="pill gold-btn wide big" data-act="chrono">Lancer le chrono</button><button type="button" class="fo-lien" data-act="validate">Noter ' + (s.t || 0) + ' s sans chrono</button>';
-    else h += '<button type="button" class="pill gold-btn wide big" data-act="validate">' + (time ? 'Valider ' + (s.t || 0) + ' s' : 'Série faite') + '</button>' + (time ? '<button type="button" class="fo-lien" data-act="chrono">Recommencer la tenue</button>' : '<button type="button" class="fo-lien' + (s.fail ? ' on' : '') + '" data-act="fail">' + (s.fail ? 'Noté : jusqu’à l’échec' : 'J’ai été jusqu’à l’échec') + '</button>');
+    // v107 : le chrono est un plus, jamais un passage obligé (il compte avec Siri).
+    else h += '<button type="button" class="pill gold-btn wide big" data-act="validate">Série faite</button>' + (time ? '<button type="button" class="fo-lien chro" data-act="chrono">' + ICON.timer + (mesure ? 'Refaire au chrono' : 'Chrono') + '</button>' : '<button type="button" class="fo-lien' + (s.fail ? ' on' : '') + '" data-act="fail">' + (s.fail ? 'Noté : jusqu’à l’échec' : 'J’ai été jusqu’à l’échec') + '</button>');
     h += '</div>';
   }
   return h + '</div></div>';
 }
-// Comment faire : la consigne écrite pour sa chambre, la version plus facile, et la fiche complète.
+// Comment faire : la consigne, le record et la dernière fois, sa note, et tout l'historique derrière un lien.
 function sheetHow(i) {
   const ex = state.active && state.active.exercises[i];
   if (!ex) return;
-  const f = FICHES[ex.name] || {};
+  const f = FICHES[ex.name] || {}, { list, most } = exoHistory(ex.name), time = measureOf(ex.name) === 'time';
+  const C = (t, v, d) => '<div><span>' + t + '</span><b>' + v + '</b><small>' + d + '</small></div>';
   sheet('<div class="how-fig"><i class="fo-sol"></i>' + figure(ex.name) + '</div><h1 class="h1">' + esc(exoName(ex.name)) + '</h1>'
-    + (ex.how ? '<p class="how-p">' + esc(ex.how) + '</p>' : '') + (ex.coach ? '<p class="how-p doux">' + esc(ex.coach) + '</p>' : '') + (f.muscles ? '<p class="how-p doux">Muscles : ' + esc(f.muscles.toLowerCase()) + '.</p>' : '') + (ex.note ? '<p class="how-p" style="color:var(--gold)">Ta note : ' + esc(ex.note) + '</p>' : '')
-    + '<button type="button" class="pill gold-btn wide big" data-act="close">J’ai compris</button><button type="button" class="fo-lien" data-act="exo" data-name="' + esc(ex.name) + '">Voir la fiche et mes records</button>');
+    + (ex.how ? '<p class="how-p">' + esc(ex.how) + '</p>' : f.steps ? '<ol class="how-l">' + f.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol>' : '')
+    + (ex.coach ? '<p class="how-p doux">' + esc(ex.coach) + '</p>' : '') + (f.muscles ? '<p class="how-p doux">Muscles : ' + esc(f.muscles.toLowerCase()) + '.</p>' : '')
+    + (most ? '<div class="how-c">' + C('Ton record', esc(setText(most.set, ex.name)), dateFr(most.date, true)) + C('Dernière fois', esc(setText(list[0].sets.reduce((a, b) => ((b.r || b.t || 0) > (a.r || a.t || 0) ? b : a)), ex.name)), dateFr(list[0].date, true)) + '</div>' : '')
+    + '<label class="col" style="gap:8px"><span class="how-n">Ta note</span><input class="textin" id="ex-note" data-i="' + i + '" placeholder="Prise large, banc au cran 3…" value="' + esc(ex.note || '') + '"></label>'
+    + '<button type="button" class="pill gold-btn wide big" data-act="close">J’ai compris</button>'
+    + '<div class="how-b"><button type="button" class="fo-lien" data-act="exo" data-name="' + esc(ex.name) + '">' + (list.length ? 'Tout l’historique' : 'La fiche complète') + '</button><button type="button" class="fo-lien" data-act="ex-measure" data-i="' + i + '">Compter en ' + (time ? 'répétitions' : 'secondes') + '</button></div>');
 }
 
-// « Pourquoi cet exercice ? » : son rôle dans la séance, les muscles, et où tu en es dessus.
-const BLOC_WHY = {
-  'Habileté': 'C’est la figure de la séance : on la place en premier, quand tu es frais, parce que l’équilibre et la technique se travaillent mal fatigué.',
-  Force: 'C’est un exercice de force : peu de répétitions, bien contrôlées. C’est lui qui fait monter ta note de force et ton rang.',
-  'Explosivité': 'C’est un exercice d’explosivité : chaque répétition le plus vite possible. On le fait tôt, avant que les muscles fatiguent.',
-  Muscle: 'C’est un exercice pour le muscle : des séries plus longues, près de l’échec, pour faire grossir les muscles visés.',
-  Gainage: 'C’est le gainage de fin de séance : il protège le dos et tient le corps droit dans tous les autres exercices.',
-  Endurance: 'C’est la partie endurance : tenir longtemps, souffle compris. Elle fait monter ta note d’endurance.',
-  Objectif: 'Il est là pour ton grand objectif de 12 semaines : une petite dose à chaque séance, c’est ce qui fait avancer le plus vite.',
-};
-function sheetWhy(i) {
+// Les trois points (v107) : quatre réglages, pas un de plus. Le reste est dans « Comment faire » ou se fait au doigt.
+function sheetExMenu(i) {
   const a = state.active, ex = a && a.exercises[i];
   if (!ex) return;
-  const bloc = ex.bloc || '';
-  const f = FICHES[ex.name], t = [];
-  t.push(BLOC_WHY[bloc] || (a.prog ? 'Il complète la séance pour que tout le corps travaille de façon équilibrée.' : 'Tu l’as mis dans cette séance : il compte pour tes records, ton rang et l’équilibre de ton corps.'));
-  if (f && f.muscles) t.push('Muscles travaillés : ' + f.muscles.toLowerCase() + '.');
-  if (ex.alt) t.push('Il remplace « ' + exoName(ex.alt) + ' » pour aujourd’hui.');
-  const H = sorted().filter((w) => w.exercises.some((e) => e.name === ex.name));
-  t.push(H.length ? 'Tu l’as fait ' + plural(H.length, 'fois', 'fois') + ', la dernière le ' + new Date(H[0].start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + '.' : 'C’est la première fois que tu le fais : vise propre plutôt que beaucoup.');
-  if (f && f.facile) t.push('Trop dur aujourd’hui ? Passe à « ' + exoName(f.facile) + ' » avec le bouton « Plus facile ».');
-  sheet('<div class="col"><span class="label">' + (bloc ? esc(bloc) : 'Exercice') + '</span><h1 class="h1">Pourquoi ' + esc(exoName(ex.name)) + ' ?</h1></div><div class="glass card col" style="gap:10px">' + t.map((x) => '<p class="small" style="margin:0;line-height:1.5">' + esc(x) + '</p>').join('') + '</div><button type="button" class="pill gold-btn wide" data-act="close2">Compris</button>', 2);
+  const lest = lestOf(ex.name) || ex.sets.some((s) => s.w > 0), rest = ex.rest || restOf(ex.name), nom = isBand(ex.name) ? 'Élastique' : 'Lest';
+  const R = (d, l, ic) => '<button type="button" class="stepbtn sm" data-act="ex-rest" data-i="' + i + '" data-s="' + Math.max(15, Math.min(600, rest + d)) + '" aria-label="' + l + '">' + ic + '</button>';
+  const L = (act, ic, t, v, cls) => '<button type="button" class="srow' + (cls || '') + '" data-act="' + act + '" data-i="' + i + '"><span class="mico">' + ic + '</span><span class="grow mt">' + t + '</span>' + v + '</button>';
+  sheet('<h1 class="h1">' + esc(exoName(ex.name)) + '</h1><div class="slist exm">'
+    + L('ex-replace', ICON.stack, 'Remplacer', ICON.chev)
+    + '<div class="srow"><span class="mico">' + ICON.timer + '</span><span class="grow mt">Repos</span>' + R(-15, 'Moins de repos', ICON.minus) + '<b class="exm-r">' + clock(rest) + '</b>' + R(15, 'Plus de repos', ICON.plus) + '</div>'
+    + L('ex-lest', ICON.dumbbell, nom, '<i class="exm-o' + (lest ? ' on' : '') + '"></i>').replace('<button ', '<button role="switch" aria-checked="' + lest + '" ')
+    + L('del-exo', ICON.x, 'Retirer de la séance', '', ' exm-x') + '</div>');
 }
 
-// Options d'un exercice pendant la séance : fiche, déplacer, remplacer, type, lest, repos, retirer.
-function sheetExMenu(i) {
-  const a = state.active;
-  const ex = a && a.exercises[i];
-  if (!ex) return;
-  const time = measureOf(ex.name) === 'time', lest = lestOf(ex.name), rest = ex.rest || restOf(ex.name), n = a.exercises.length;
-  const item = (act, label, extra) => '<button type="button" class="item" data-act="' + act + '" data-i="' + i + '"' + (extra || '') + '><span class="grow" style="font-weight:500">' + label + '</span>' + ICON.chev + '</button>';
-  const F = FICHES[ex.name] || {}, todo = ex.sets.some((x) => !x.done);
-  const vary = [['facile', 'Plus facile'], ['dur', 'Plus dur']].filter(([k]) => F[k] && EXOS[F[k]] && F[k] !== ex.name && todo).map(([k, l]) => item('ex-swapi', l + ' : ' + esc(exoName(F[k])), ' data-name="' + esc(F[k]) + '"')).join('');
-  const S = ex.step && STEPS[ex.step], nx = S && nextStep(ex.step);
-  sheet('<div class="col"><span class="label">Exercice ' + (i + 1) + ' sur ' + n + '</span><h1 class="h1">' + esc(exoName(ex.name)) + '</h1></div><div class="list">'
-    + '<button type="button" class="item" data-act="exo" data-name="' + esc(ex.name) + '"><span class="grow" style="font-weight:500">' + (FICHES[ex.name] ? 'Comment le faire, mon historique et mon record' : 'Mon historique et mon record') + '</span>' + ICON.chev + '</button>'
-    + item('ex-why', 'Pourquoi cet exercice ?')
-    + (S && todo && !ex.max && nx ? item('ex-stepup', 'Passer à l’étape suivante : ' + esc(exoName(nx.n) + (nx.w ? ' avec ' + nx.w + ' kg' : ''))) : '')
-    + vary
-    + (ex.ghost && todo ? item('ex-reset', 'Remettre comme la dernière fois') : '')
-    + (i < n - 1 && todo ? item('ex-later', 'Faire plus tard (à la fin de la séance)') : '')
-    + (i > 0 ? item('ex-up', 'Monter dans la séance') : '') + (i < n - 1 ? item('ex-down', 'Descendre dans la séance') : '')
-    + (i < n - 1 ? item('ex-ss', ex.ss ? 'Ne plus enchaîner avec le suivant' : 'Supersérie : enchaîner avec « ' + esc(exoName(a.exercises[i + 1].name)) + ' » sans repos') : '')
-    + item('ex-replace', 'Remplacer par un autre exercice')
-    + item('ex-measure', time ? 'Compter en répétitions' : 'Compter en secondes')
-    + item('ex-lest', lest ? 'Enlever le lest' : 'Ajouter un lest')
-    + item('del-exo', 'Retirer de la séance')
-    + (ex.step && STEPS[ex.step] ? item('ex-off', 'Ne plus le mettre dans mes séances') : '') + '</div>'
-    + '<label class="col" style="gap:8px"><span class="label">Note pour cet exercice</span><input class="textin" id="ex-note" data-i="' + i + '" placeholder="Par exemple : prise large, banc au cran 3" value="' + esc(ex.note || '') + '"></label>'
-    + '<div class="col" style="gap:8px"><span class="label">Repos après chaque série</span><div class="row" style="flex-wrap:wrap;gap:8px">'
-    + [45, 60, 90, 120, 150, 180, 240].map((s) => '<button type="button" class="pill sm ' + (s === rest ? 'gold-btn' : 'glass') + '" data-act="ex-rest" data-i="' + i + '" data-s="' + s + '">' + clock(s) + '</button>').join('') + '</div></div>' + closeBtn);
+// Quand la liste change (ajout, retrait, déplacement), chaque carte glisse de son ancienne place à la nouvelle.
+function glisse(fn) {
+  const a = state.active, avant = new Map();
+  if (a && a.view !== 'focus') document.querySelectorAll('.sl .excard').forEach((c) => avant.set(a.exercises[+c.dataset.i], c.getBoundingClientRect().top + scrollY));
+  fn(); render();
+  if (!avant.size || !state.active || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('.sl .excard').forEach((c) => {
+    const y = avant.get(state.active.exercises[+c.dataset.i]), d = y === undefined ? 0 : y - c.getBoundingClientRect().top - scrollY, o = { duration: 260, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' };
+    if (y === undefined) { c.scrollIntoView({ block: 'nearest' }); c.animate([{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], o); } else if (Math.abs(d) > 1) c.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], o);
+  });
 }
 
 // Déplacer un exercice d'une place à n'importe quelle autre (glisser dans la liste).
@@ -430,63 +407,67 @@ function moveTo(i, j) {
   const [ex] = a.exercises.splice(i, 1);
   a.exercises.splice(j, 0, ex);
   a.idx = Math.max(0, a.exercises.indexOf(cur));
-  save(); render();
+  save();
 }
 // Appui long sur un exercice de la liste, puis glisser : comme sur Hevy.
 // L'appui doit durer 0,35 s sans bouger, sinon c'est un défilement normal de la page.
 (() => {
   let press = null, drag = null, block = false;
-  const cards = () => [...document.querySelectorAll('.excard')];
+  const cards = () => [...document.querySelectorAll('.sl .excard')];
+  const net = () => { cards().forEach((c) => { c.style.transform = ''; c.classList.remove('drag', 'shift', 'pose'); }); document.body.classList.remove('dragging'); };
+  const place = () => {
+    const { el, from: f, rects: R } = drag, dy = drag.y - drag.y0 + scrollY - drag.s0, mid = R[f].top + R[f].height / 2 + dy;
+    el.style.transform = 'translateY(' + dy + 'px) scale(1.02)';
+    let to = f;
+    for (let k = 0; k < R.length; k++) { const m = R[k].top + R[k].height / 2; if (k > f && mid > m) to = k; if (k < f && mid < m && to === f) to = k; }
+    if (to !== drag.to) buzz(6);
+    drag.to = to;
+    const pas = R[f].height + drag.trou;
+    cards().forEach((c, k) => { if (k === f) return; const sh = (k > f && k <= to) ? -pas : (k < f && k >= to) ? pas : 0; c.classList.add('shift'); c.style.transform = sh ? 'translateY(' + sh + 'px)' : ''; });
+  };
+  // Près du bord de l'écran, la liste avance toute seule.
+  const bord = () => {
+    if (!drag) return;
+    const b = drag.y < 120 ? -1 : drag.y > innerHeight - 170 ? 1 : 0;
+    if (b) { const s = scrollY; scrollBy(0, b * 7); if (scrollY !== s) place(); }
+    requestAnimationFrame(bord);
+  };
   const end = (ok) => {
     clearTimeout(press && press.timer); press = null;
     if (!drag) return;
-    const { el, from, to } = drag;
-    cards().forEach((c) => { c.style.transform = ''; c.classList.remove('drag', 'shift'); });
-    document.body.classList.remove('dragging');
-    drag = null;
-    block = true; setTimeout(() => { block = false; }, 350);
-    if (ok && to !== from) { moveTo(from, to); buzz && buzz(15); } else if (el) el.style.transform = '';
+    const { el, from, to, rects: R, trou } = drag, n = ok ? to : from;
+    // La carte se pose à sa place, puis la liste est refaite dans le nouvel ordre.
+    let d = 0; for (let k = Math.min(from, n); k <= Math.max(from, n); k++) if (k !== from) d += (n > from ? 1 : -1) * (R[k].height + trou);
+    if (n === from) cards().forEach((c) => { if (c !== el) c.style.transform = ''; });
+    el.classList.add('pose'); el.style.transform = 'translateY(' + d + 'px)';
+    drag = null; block = true;
+    setTimeout(() => { block = false; net(); if (n !== from) { moveTo(from, n); render(); } }, 170);
   };
   document.addEventListener('pointerdown', (ev) => {
-    const el = ev.target.closest && ev.target.closest('.excard');
-    if (!el || ev.target.closest('[data-act="ex-menu"]') || !state.active) return;
-    const L = cards(), from = L.indexOf(el);
+    const el = ev.target.closest && ev.target.closest('.sl .excard');
+    if (!el || ev.target.closest('[data-act="ex-menu"]') || !state.active || drag || block) return;
     press = { x: ev.clientX, y: ev.clientY, timer: setTimeout(() => {
+      const L = cards(), from = L.indexOf(el);
+      if (from < 0) return;
       const rects = L.map((c) => c.getBoundingClientRect());
-      drag = { el, from, to: from, y0: press.y, rects };
+      drag = { el, from, to: from, y0: press.y, y: press.y, s0: scrollY, rects, trou: rects.length > 1 ? rects[1].top - rects[0].bottom : 12 };
       el.classList.add('drag'); document.body.classList.add('dragging');
-      buzz && buzz(20);
-    }, 350) };
+      el.style.transform = 'scale(1.02)'; buzz(20); requestAnimationFrame(bord);
+    }, 300) };
   });
   document.addEventListener('pointermove', (ev) => {
     if (press && !drag && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 8) { clearTimeout(press.timer); press = null; return; }
     if (!drag) return;
-    const dy = ev.clientY - drag.y0, R = drag.rects, f = drag.from;
-    drag.el.style.transform = 'translateY(' + dy + 'px) scale(1.02)';
-    // Nouvelle place : la carte dont le milieu est dépassé.
-    const mid = R[f].top + R[f].height / 2 + dy;
-    let to = f;
-    for (let k = 0; k < R.length; k++) { const m = R[k].top + R[k].height / 2; if (k > f && mid > m) to = k; if (k < f && mid < m && to === f) to = k; }
-    drag.to = to;
-    const step = R[f].height + (R.length > 1 ? R[1].top - R[0].bottom : 12);
-    cards().forEach((c, k) => { if (k === f) return; const sh = (k > f && k <= to) ? -step : (k < f && k >= to) ? step : 0; c.style.transform = sh ? 'translateY(' + sh + 'px)' : ''; c.classList.toggle('shift', !!sh); });
+    drag.y = ev.clientY; place();
   });
   document.addEventListener('pointerup', () => end(true));
-  document.addEventListener('pointercancel', () => end(!!drag));
+  document.addEventListener('pointercancel', () => end(false));
   // Pendant le glisser, la page ne défile pas (iPhone : il faut bloquer le geste du doigt).
   document.addEventListener('touchmove', (ev) => { if (drag) ev.preventDefault(); }, { passive: false });
   // Le toucher qui termine un glisser n'ouvre pas l'exercice.
-  window.addEventListener('click', (ev) => { if (block) { ev.stopPropagation(); ev.preventDefault(); block = false; } }, true);
+  window.addEventListener('click', (ev) => { if (block) { ev.stopPropagation(); ev.preventDefault(); } }, true);
   document.addEventListener('contextmenu', (ev) => { if (ev.target.closest && ev.target.closest('.excard')) ev.preventDefault(); });
 })();
-
-function moveExo(i, d) {
-  const a = state.active, j = i + d;
-  if (j < 0 || j >= a.exercises.length) return;
-  [a.exercises[i], a.exercises[j]] = [a.exercises[j], a.exercises[i]];
-  if (a.idx === i) a.idx = j; else if (a.idx === j) a.idx = i;
-  save(); render(); sheetExMenu(j);
-}
 
 // ---------- Fiche d'un exercice : comment faire, courbe, meilleures séries, historique ----------
 export function sheetExo(name) {
@@ -525,7 +506,7 @@ export function sheetExo(name) {
   }
   // Comparé aux garçons de 16 à 19 ans (pompes et dips d'affilée, sans lest).
   const TT = TESTS.find((x) => x.exo === name && !x.timer);
-  if (TT && most) { const bestR = Math.max(0, ...list.flatMap((x) => x.sets.filter((q) => !q.w).map((q) => q.r || 0))); if (bestR) stats += '<div class="exo"><span class="label violet">Par rapport aux garçons de ton âge</span><span style="font-weight:600">Ton record sans lest (' + bestR + ') : mieux que ' + percentile(TT, bestR) + ' % des garçons de 16 à 19 ans</span><span class="small mut">' + (TT.approx ? 'Repère approximatif : il n’existe pas de norme officielle pour cet exercice.' : 'D’après les normes de condition physique pour les 15-19 ans.') + '</span></div>'; }
+  if (TT && most && !state.settings.noProg) { const bestR = Math.max(0, ...list.flatMap((x) => x.sets.filter((q) => !q.w).map((q) => q.r || 0))); if (bestR) stats += '<div class="exo"><span class="label violet">Par rapport aux garçons de ton âge</span><span style="font-weight:600">Ton record sans lest (' + bestR + ') : mieux que ' + percentile(TT, bestR) + ' % des garçons de 16 à 19 ans</span><span class="small mut">' + (TT.approx ? 'Repère approximatif : il n’existe pas de norme officielle pour cet exercice.' : 'D’après les normes de condition physique pour les 15-19 ans.') + '</span></div>'; }
   if (most) {
     stats = '<div class="row" style="align-items:stretch"><div class="exo grow"><span class="label">' + (time ? 'Le plus long' : 'Le plus de répétitions') + '</span><span class="num gold-text" style="font-size:22px">' + esc(setText(most.set, name)) + '</span><span class="small mut">' + dateFr(most.date, true) + '</span></div>'
       + (heavy && !isBand(name) && setText(heavy.set, name) !== setText(most.set, name) ? '<div class="exo grow"><span class="label">Le plus lourd</span><span class="num gold-text" style="font-size:22px">' + esc(setText(heavy.set)) + '</span><span class="small mut">' + dateFr(heavy.date, true) + '</span></div>' : '') + '</div>' + stats;
@@ -554,16 +535,19 @@ function sheetPicker() {
   const q = norm(ui.pickerQuery);
   const fam = ui.pickerFam || '';
   const match = (n) => (!q || norm(exoName(n)).includes(q) || norm(n).includes(q) || (AKA[n] || []).some((a) => norm(a).includes(q))) && (!fam || (EXOS[n] && EXOS[n].g === fam));
-  const card = (n) => '<button type="button" class="pcard" data-act="add-exo" data-name="' + esc(n) + '">' + figure(n) + '<span class="pname">' + esc(exoName(n)) + '</span>'
+  const card = (n) => '<button type="button" class="pcard" data-act="add-exo" data-name="' + esc(n) + '">' + figure(n, 'still') + '<span class="pname">' + esc(exoName(n)) + '</span>'
     + '<span class="small mut">' + esc((EXOS[n] && GROUPES[EXOS[n].g]) || 'Perso') + (measureOf(n) === 'time' ? ' · durée' : '') + '</span></button>';
   const row = (n) => '<button type="button" class="item" data-act="add-exo" data-name="' + esc(n) + '"><span class="grow" style="font-weight:500">' + esc(exoName(n)) + '</span><span class="small mut">' + (measureOf(n) === 'time' ? 'durée' : 'répétitions') + '</span></button>';
   const cat = Object.keys(EXOS).filter((n) => !EXOS[n].old && n !== 'Running');
+  // À remplacer : d'abord la version plus facile et la plus dure du même exercice.
+  const vu = ui.pick && ui.pick.mode === 'replace' && state.active && state.active.exercises[ui.pick.i], V = vu && !q && !fam ? [['facile', 'Plus facile'], ['dur', 'Plus dur']].map(([k, l]) => [(FICHES[vu.name] || {})[k], l]).filter(([n]) => n && EXOS[n] && n !== vu.name) : [];
+  for (const [n] of V) mine.delete(n);
   const a1 = [...mine].filter((n) => EXOS[n] && match(n));
-  let items = '';
+  let items = V.length ? '<span class="label" style="padding:10px 0 2px">' + V.map((x) => x[1]).join(', ').replace(', P', ' ou p') + '</span><div class="pgrid">' + V.map(([n]) => card(n)).join('') + '</div>' : '';
   if (a1.length && !fam) items += '<span class="label" style="padding:10px 0 2px">Tes exercices actuels</span><div class="pgrid">' + a1.map(card).join('') + '</div>';
   for (const g of Object.keys(GROUPES)) {
     if (fam && g !== fam) continue;
-    const list = cat.filter((n) => EXOS[n].g === g && match(n) && (fam || !mine.has(n)));
+    const list = cat.filter((n) => EXOS[n].g === g && match(n) && (fam || !mine.has(n)) && !V.some((x) => x[0] === n));
     if (list.length) items += '<span class="label" style="padding:14px 0 2px">' + GROUPES[g] + '</span><div class="pgrid">' + list.map(card).join('') + '</div>';
   }
   const a3 = [...others].filter((n) => !fam && match(n)).sort((x, y) => exoName(x).localeCompare(exoName(y), 'fr'));
@@ -583,7 +567,7 @@ function sheetPicker() {
   const title = ui.pick && ui.pick.mode === 'replace' ? 'Remplacer par' : 'Ajouter un exercice';
   sheet('<h1 class="h1">' + title + '</h1>'
     + '<input class="textin" id="picker-q" placeholder="Chercher ou créer un exercice" aria-label="Chercher ou créer un exercice" value="' + esc(ui.pickerQuery) + '">'
-    + chips + '<div class="col" id="picker-list" style="gap:6px">' + items + '</div>', 2, 'full');
+    + chips + '<div class="col" id="picker-list" style="gap:6px">' + items + '</div>', 2, 'full monte');
 }
 
 // Séries par défaut d'un exercice qu'on ajoute : celles de la dernière fois, sinon 3 séries simples.
@@ -1014,11 +998,11 @@ export function renderRest() {
   // Si le bandeau est déjà affiché dans le bon état, on ne met à jour que le chrono (sinon les boutons rateraient des appuis).
   const box = $('rest').firstElementChild;
   const nx = curExo(), nextTxt = nx ? exoName(nx.name) + ' · série ' + ((a.setIdx || 0) + 1) + ' sur ' + nx.sets.length : '';
-  if (box && box.dataset.over === String(over) && box.dataset.big === String(!ui.restMini)) {
+  if (box && box.dataset.over === String(over) && box.dataset.big === String(!state.settings.restMini)) {
     if (!over) { $('rest-time').textContent = clock(left); $('rest-ring').setAttribute('stroke-dashoffset', offset); box.classList.toggle('soon', left <= 5); soleilRepos(left, a.rest.total); }
     return;
   }
-  if (!ui.restMini) {
+  if (!state.settings.restMini) {
     const s = nx && nx.sets[a.setIdx || 0], g = nx && nx.goals && nx.goals[a.setIdx || 0], tm = nx && measureOf(nx.name) === 'time';
     const vise = s ? ((g && (tm ? g.t : g.r)) || (tm ? s.t : s.r) || 0) : 0;
     $('rest').innerHTML = '<div class="rp' + (over ? ' end' : '') + '" data-over="' + over + '" data-big="true"><div class="rp-ciel"><img class="ci" src="img/demarrage/ciel-doux.webp" alt=""><i class="rp-sol"></i><img class="co" src="img/demarrage/collines.webp" alt=""><i class="rp-fin"></i></div>'
@@ -1148,17 +1132,19 @@ Object.assign(ACTIONS, {
   },
   unvalidate: () => { const s = curSet(); s.done = false; delete s.pr; delete s.gh; state.active.rest = null; save(); render(); renderRest(); },
   'add-set': () => { const ex = curExo(); const last = ex.sets[ex.sets.length - 1] || {}; ex.sets.push({ r: last.r || 0, w: last.w || 0, t: last.t || 0, done: false }); if (ex.goals) ex.goals.push(null); state.active.setIdx = ex.sets.length - 1; save(); render(); },
-  'del-set': () => { const a = state.active, ex = curExo(); ex.sets.splice(a.setIdx, 1); if (ex.goals) ex.goals.splice(a.setIdx, 1); a.setIdx = Math.max(0, Math.min(a.setIdx, ex.sets.length - 1)); save(); render(); },
+  // « − » : la dernière série pas encore faite s'en va (une série faite ne se perd jamais comme ça).
+  'set-moins': () => {
+    const a = state.active, ex = curExo(), k = ex.sets.map((x) => !x.done).lastIndexOf(true);
+    if (k < 0 || ex.sets.length < 2) return;
+    if (a.chrono) delete a.chrono;
+    ex.sets.splice(k, 1); for (const c of ['goals', 'ghost']) if (ex[c] && ex[c].length > k) ex[c].splice(k, 1);
+    a.setIdx = ex.sets[a.setIdx] && !ex.sets[a.setIdx].done ? a.setIdx : exDone(ex) ? ex.sets.length - 1 : firstTodo(ex); save(); render();
+  },
   'ex-menu': (el) => sheetExMenu(+el.dataset.i),
-  'ex-ss': (el) => { const ex = state.active.exercises[+el.dataset.i]; ex.ss = !ex.ss; save(); render(); closeSheet(); toast(ex.ss ? 'Supersérie : les deux exercices s’enchaînent, repos après le second' : 'Supersérie retirée'); },
-  'ex-swap': (el) => { const a = state.active, ex = curExo(); a.exercises[a.idx] = buildExo(el.dataset.name, ex.sets.map((x) => ({ r: x.r, w: x.w, t: x.t })), a.title); a.setIdx = 0; save(); render(); toast('Remplacé par ' + exoName(el.dataset.name)); },
   tempo: () => { const a = state.active; wakeAudio(); if (a.tempo) delete a.tempo; else { curSet().r = 0; a.tempo = { t0: Date.now() }; a.rest = null; } save(); render(); renderRest(); },
   fail: () => { const s = curSet(); s.fail = !s.fail; save(); render(); },
   drop: () => { const a = state.active, i = a.idx, k = a.setIdx, ex = curExo(); ui.lastValidate = 0; ACTIONS.validate(); if (!ex.sets[k].done) return; ex.sets.splice(k + 1, 0, { r: 0, w: 0, t: 0, done: false, drop: true }); if (ex.goals) ex.goals.splice(k + 1, 0, null); a.idx = i; a.setIdx = k + 1; a.view = 'focus'; a.rest = null; delete a.feelAsk; save(); render(); renderRest(); toast('Sans lest, enchaîne tout de suite'); },
-  'rest-big': () => { ui.restMini = !ui.restMini; renderRest(); },
-  'ex-why': (el) => sheetWhy(+el.dataset.i),
-  'ex-up': (el) => moveExo(+el.dataset.i, -1),
-  'ex-down': (el) => moveExo(+el.dataset.i, 1),
+  'rest-big': () => { state.settings.restMini = !state.settings.restMini; save(); renderRest(); },
   'ex-replace': (el) => { ui.pick = { mode: 'replace', i: +el.dataset.i }; ui.pickerQuery = ''; ui.pickerFam = ''; sheetPicker(); },
   'ex-measure': (el) => {
     const i = +el.dataset.i, ex = state.active.exercises[i];
@@ -1166,50 +1152,29 @@ Object.assign(ACTIONS, {
     setPref(ex.name, { measure: to });
     for (const s of ex.sets) if (!s.done) { if (to === 'time') { s.t = s.t || 30; s.r = 0; } else { s.r = s.r || 8; s.t = 0; } }
     ex.goals = ex.sets.map(() => null);
-    save(); render(); sheetExMenu(i);
+    save(); render(); sheetHow(i);
   },
-  'lest-on': (el) => { const ex = state.active.exercises[+el.dataset.i]; setPref(ex.name, { lest: true }); save(); render(); toast('Lest activé pour cet exercice : indique les kilos'); },
   'ex-lest': (el) => {
     const i = +el.dataset.i, ex = state.active.exercises[i];
-    const on = !lestOf(ex.name);
+    const on = !(lestOf(ex.name) || ex.sets.some((s) => s.w > 0));
     setPref(ex.name, { lest: on });
     if (!on) for (const s of ex.sets) if (!s.done) s.w = 0;
     save(); render(); sheetExMenu(i);
   },
   'ex-rest': (el) => { const i = +el.dataset.i, ex = state.active.exercises[i]; setPref(ex.name, { rest: +el.dataset.s }); if (ex.rest) ex.rest = +el.dataset.s; save(); sheetExMenu(i); },
-  'ex-swapi': (el) => { const a = state.active; a.idx = +el.dataset.i; closeSheet(); ACTIONS['ex-swap'](el); },
-  'ex-later': (el) => { const a = state.active, i = +el.dataset.i; unlink(a, i); const [ex] = a.exercises.splice(i, 1); a.exercises.push(ex); if (a.idx === i) { a.idx = Math.max(0, a.exercises.findIndex((e) => !exDone(e))); a.setIdx = firstTodo(a.exercises[a.idx]); } else if (a.idx > i) a.idx -= 1; save(); closeSheet(); render(); toast(exoName(ex.name) + ' : à la fin de la séance'); },
-  'ex-reset': (el) => { const ex = state.active.exercises[+el.dataset.i]; const g = ex.ghost || []; ex.sets.forEach((x, k) => { const p = g[k] || g[g.length - 1]; if (!x.done && p) { x.r = p.r; x.t = p.t; x.w = p.w; } }); save(); closeSheet(); render(); toast('Remis comme la dernière fois'); },
-  'ex-stepup': (el) => {
-    const a = state.active, i = +el.dataset.i, ex = a.exercises[i];
-    if (!ex || !ex.step || !stepUp(ex.step)) return;
-    const pe = stepEntry(ex.step, ex.sets.length), done = ex.sets.filter((x) => x.done);
-    const nw = buildExo(pe.name, pe.sets, a.title, lestRef(pe));
-    Object.assign(nw, ex.bloc ? { bloc: ex.bloc } : {}, ex.ss ? { ss: true } : {});
-    stepify(nw, Object.assign({}, pe, { ready: false, stall: false }));
-    if (ex.rest) nw.rest = ex.rest;
-    nw.coach = 'Nouvelle étape : repars à ' + pe.lo + ', puis monte d’une répétition à chaque séance.'; nw.ghost = null;
-    if (done.length && pe.name === ex.name) { nw.sets.splice(0, done.length, ...done); }
-    a.exercises[i] = nw; a.setIdx = firstTodo(nw);
-    save(); closeSheet(); render();
-    toast(STEPS[ex.step].label + ' : ' + stepDesc(ex.step, curStep(ex.step)));
-  },
-  'ex-off': async (el) => {
-    const a = state.active, i = +el.dataset.i, ex = a.exercises[i];
-    if (!ex || !ex.step || !(await demande('Ne plus faire ' + exoName(ex.name) + ' ?', { texte: 'Il ne sera plus dans tes séances. Tu pourras le remettre dans la fenêtre du programme.', oui: 'Ne plus le mettre', danger: true }))) return;
-    state.settings.offSteps = Object.assign({}, state.settings.offSteps, { [ex.step]: true });
-    if (!ex.sets.some((x) => x.done)) { unlink(a, i); a.exercises.splice(i, 1); if (a.idx > i) a.idx -= 1; a.idx = Math.max(0, Math.min(a.idx, a.exercises.length - 1)); if (!a.exercises.length) a.view = 'list'; else a.setIdx = firstTodo(a.exercises[a.idx]); }
-    save(); closeSheet(); render(); toast('Retiré du programme. « Remettre » dans la fenêtre du programme.');
-  },
-  'del-exo': async (el) => {
-    const a = state.active, i = +el.dataset.i;
-    if (!(await demande('Retirer cet exercice ?', { texte: 'Il sort de la séance d’aujourd’hui.', oui: 'Retirer', danger: true }))) return;
-    unlink(a, i);
-    a.exercises.splice(i, 1);
-    if (a.idx > i) a.idx -= 1;
-    a.idx = Math.max(0, Math.min(a.idx, a.exercises.length - 1));
-    if (!a.exercises.length) a.view = 'list'; else a.setIdx = firstTodo(a.exercises[a.idx]);
-    save(); closeSheet(); render();
+  'del-exo': (el) => {
+    const a = state.active, i = +el.dataset.i, ex = a.exercises[i], liens = a.exercises.map((e) => [e, e.ss]), { idx, setIdx, view } = a;
+    closeSheet();
+    glisse(() => {
+      unlink(a, i); a.exercises.splice(i, 1);
+      if (a.idx > i) a.idx -= 1;
+      a.idx = Math.max(0, Math.min(a.idx, a.exercises.length - 1));
+      if (view === 'focus') a.view = 'list';
+      if (a.exercises.length) a.setIdx = firstTodo(a.exercises[a.idx]);
+      if (a.feelAsk != null) delete a.feelAsk;
+      save();
+    });
+    toastUndo(exoName(ex.name) + ' retiré', () => { if (state.active !== a) return; glisse(() => { a.exercises.splice(Math.min(i, a.exercises.length), 0, ex); liens.forEach(([e, s]) => { e.ss = s; }); Object.assign(a, { idx, setIdx, view }); save(); }); });
   },
   picker: (el) => { const n = state.active.exercises.length; ui.pick = { mode: 'insert', at: el.dataset.at === undefined ? n : +el.dataset.at }; ui.pickerQuery = ''; ui.pickerFam = ''; sheetPicker(); },
   'pick-fam': (el) => { ui.pickerFam = el.dataset.k; sheetPicker(); const b = document.querySelector('#sheet2 .sheet > div'); if (b) b.scrollTop = 0; },
@@ -1219,9 +1184,8 @@ Object.assign(ACTIONS, {
     if (p.mode === 'edit' && ui.edit) { ui.edit.draft.exercises.push({ name, sets: defaultSets(name) }); sheetEditor(); const box = document.querySelector('#sheet .sheet > div'); box.scrollTop = box.scrollHeight; return; }
     const a = state.active;
     const ex = buildExo(name, defaultSets(name), a.title);
-    if (p.mode === 'replace') { a.exercises[p.i] = ex; if (a.idx === p.i) a.setIdx = 0; closeSheet(); toast('Exercice remplacé'); }
-    else { a.exercises.splice(p.at, 0, ex); if (a.view === 'focus' && p.at <= a.idx) a.idx += 1; toast(exoName(name) + ' ajouté en position ' + (p.at + 1)); }
-    save(); render();
+    if (p.mode === 'replace') { closeSheet(); unlink(a, p.i); glisse(() => { a.exercises[p.i] = ex; if (a.idx === p.i) a.setIdx = 0; save(); }); return; }
+    glisse(() => { a.exercises.splice(p.at, 0, ex); if (a.idx >= p.at && a.exercises.length > 1) a.idx += 1; save(); });
   },
   cancel: async () => { if (await demande('Abandonner la séance ?', { texte: 'Rien ne sera enregistré.', oui: 'Abandonner', danger: true, non: 'Continuer la séance' })) { state.active = null; save(); ui.tab = 'home'; ui.enter = true; render(); renderRest(); } },
   finish: () => { finishWorkout(); renderRest(); },

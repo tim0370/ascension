@@ -160,7 +160,7 @@ export function viewProgress() {
   // v87 : l'XP (le niveau a disparu) : tout ce que tu as gagné, et ce mois-ci dans la saison.
   if (!petit() && state.workouts.length) { const se = season(); h += '<section class="glass card row tap tint t-gold" role="button" tabindex="0" data-act="level" style="gap:14px;align-items:center"><div class="col grow" style="gap:2px;min-width:0"><span class="label" style="color:var(--gold)">Ton XP</span><span class="h2 gold-text">' + totalXp().toLocaleString('fr-FR') + ' XP</span><span class="small mut">Ce mois-ci : ' + se.xp.toLocaleString('fr-FR') + ' XP · palier ' + se.tier + ' sur 30 de la saison</span></div>' + ICON.chev + '</section>'; }
   if (!petit()) h += analyseCard();
-  const figs = petit() ? sh('Tes figures', 't-pink') + dojoView(true) : '';
+  const figs = petit() && !state.settings.noProg ? sh('Tes figures', 't-pink') + dojoView(true) : '';
   const L = (attr, t, sub) => '<button type="button" class="rang-l seul" ' + attr + '><span class="sl-tx"><b>' + t + '</b><span class="small mut">' + sub + '</span></span>' + ICON.chev + '</button>';
   const der = sorted().find((w) => !w.quick);
   if (petit()) h += L('data-tab="history"', 'Toutes tes séances', der ? 'La dernière : ' + dateFr(der.start) : 'À revoir ou à corriger') + figs + sh('Courses', 't-cyan') + '<div class="col lescourses" style="gap:14px">' + viewCourse() + '</div>';

@@ -333,12 +333,12 @@ const GUIDE = [
 // v95 : le guide après le tri, court.
 const GUIDE_PETIT = [
   ['Chaque jour', [
-    ['', 'Le soleil', 'Garde le doigt dessus : la séance du jour commence. S’il est couché, c’est repos ou c’est déjà fait. Touche la liste dessous pour voir la séance en détail, la raccourcir ou l’alléger.'],
-    ['', 'Le bouton rond', 'Sur l’écran Séance, il ouvre le menu. Partout ailleurs, il ramène à ta séance. Garde le doigt dessus pour aller plus vite : glisse sur un choix et lâche.'],
+    ['', 'Le soleil', 'Garde le doigt dessus : la séance affichée commence. S’il est couché, c’est repos ou c’est déjà fait. En dessous, tu peux voir la séance en détail ou en choisir une autre.'],
+    ['', 'Le bouton rond', 'Sur l’accueil, il ouvre le menu. Partout ailleurs, il ramène à ta séance. Garde le doigt dessus pour aller plus vite : glisse sur un choix et lâche.'],
   ]],
   ['Pendant la séance', [
-    ['', 'Tes séries', 'L’objectif et ton résultat de la dernière fois sont affichés. Touche un nombre, puis Valider : le repos part tout seul.'],
-    ['', 'Changer la séance', 'Appuie longtemps sur un exercice pour le déplacer. Le bouton à trois points le remplace, le retire ou change son repos.'],
+    ['', 'Tes séries', 'Touche un exercice, règle le nombre, puis « Série faite » : le repos part tout seul. Le moins et le plus, à côté des séries, en retirent ou en ajoutent une. Le chrono est là si tu en as envie.'],
+    ['', 'Changer la séance', 'Appuie longtemps sur un exercice pour le déplacer. Les trois points le remplacent, le retirent, changent son repos ou son lest.'],
   ]],
   ['Régler', [
     ['plan', 'Ta semaine', 'Tes jours possibles et le mode vacances. Le plan se refait tout seul si tu rates un jour.'],
@@ -716,7 +716,8 @@ const rest0 = () => state.settings.rest || 90;
 // Liste des nouveautés de la version : montrée une fois après chaque mise à jour, et depuis les réglages.
 // Les nouveautés depuis la dernière version vue (toutes, si plusieurs mises à jour d'un coup).
 // complet : nouveauté réservée au programme complet, cachée à sa sœur.
-const newsOk = (n) => !n.complet || (!state.settings.noProg && !isBeginner());
+const newsOk = (n) => (!state.settings.noProg || n.v >= 107 || n.v <= 101) && !n.complet || // 102 à 106 : ses versions à lui
+  (!state.settings.noProg && !isBeginner());
 function sheetNews(from) {
   const all = NEWS.filter(newsOk), list = all.filter((n) => typeof from === 'number' && n.v > from);
   const show = list.length ? list : [all[0]];
@@ -725,7 +726,7 @@ function sheetNews(from) {
   let h = '<div class="col"><span class="label violet">' + (show.length > 1 ? 'Versions ' + show[show.length - 1].v + ' à ' + show[0].v + ' · ' + n + ' nouveautés' : 'Version ' + show[0].v) + '</span><h1 class="h1">' + (show.length > 2 ? 'Grosse mise à jour' : 'Nouveautés') + '</h1></div>';
   for (const x of show) {
     if (show.length > 1) h += '<span class="label">Version ' + x.v + '</span>';
-    h += '<div class="list">' + x.items.map((t) => '<div class="item">' + check + '<span class="grow">' + esc(t) + '</span></div>').join('') + '</div>';
+    h += '<div class="list">' + (state.settings.noProg && x.elle || x.items).map((t) => '<div class="item">' + check + '<span class="grow">' + esc(t) + '</span></div>').join('') + '</div>';
   }
   sheet(h + closeBtn.replace('data-act="close"', 'data-act="news-close"'), 1, show.length > 2 ? 'full' : '');
 }
@@ -906,8 +907,8 @@ Object.assign(ACTIONS, {
   news: () => sheetNews(),
   ancien: async () => {
     if (state.active) { toast('Finis d’abord ta séance en cours'); return; }
-    if (!(await demande('Revenir à l’ancien Drengr ?', { texte: 'Tes séances restent. Pour revenir ici : Réglages, tout en bas.', oui: 'Revenir' }))) return;
-    try { localStorage.removeItem('drengr.timeo'); } catch (e) { /* rien */ }
+    if (!(await demande('Revenir à l’ancien Drengr ?', { texte: 'Tes séances restent. Pour revenir ici : Réglages, « Passer au nouveau Drengr ».', oui: 'Revenir' }))) return;
+    try { localStorage.removeItem('drengr.timeo'); localStorage.setItem('drengr.ancien', '1'); } catch (e) { /* rien */ }
     location.replace('../');
   },
   season: () => sheetSeason(),
@@ -994,7 +995,7 @@ function sheetWelcome(step) {
       + '<button type="button" class="pill gold-btn wide" data-act="wel" data-s="3">Continuer</button>';
   } else {
     h += '<span class="label violet">C’est prêt</span><h1 class="h1">Comment se repérer</h1><div class="slist">'
-      + (petit() ? [['dumbbell', 'Ta séance', 'L’app s’ouvre dessus. Garde le doigt sur le soleil pour commencer.'], ['grid', 'Le bouton rond', 'Il ouvre le menu. Garde le doigt dessus pour aller plus vite.'], ['chart', 'Tes progrès', 'Ton rang, tes figures, tes courses et tes records.']] : [['home', 'Aujourd’hui', 'Ce que tu ouvres chaque jour : ta séance, ta forme, ta semaine.'], ['dumbbell', 'Le bouton rond', 'En bas au milieu. Un toucher : ta séance. Garde le doigt dessus, glisse sur Progrès, Défis… et lâche.'], ['chart', 'Le menu', 'Dans l’éventail du bouton rond : tout le reste de l’app, avec une recherche.'], ['book', 'Le guide', 'Dans le menu : chaque partie de l’app expliquée.']])
+      + (petit() ? [progOn() ? ['dumbbell', 'Ta séance', 'L’app s’ouvre dessus. Garde le doigt sur le soleil pour commencer.'] : ['dumbbell', 'Tes routines', 'Touches-en une, puis garde le doigt sur le soleil pour la commencer.'], ['grid', 'Le bouton rond', 'Il ouvre le menu. Garde le doigt dessus pour aller plus vite.'], ['chart', 'Tes progrès', progOn() ? 'Ton rang, tes figures, tes courses et tes records.' : 'Ton rang, tes courses et tes records.']] : [['home', 'Aujourd’hui', 'Ce que tu ouvres chaque jour : ta séance, ta forme, ta semaine.'], ['dumbbell', 'Le bouton rond', 'En bas au milieu. Un toucher : ta séance. Garde le doigt dessus, glisse sur Progrès, Défis… et lâche.'], ['chart', 'Le menu', 'Dans l’éventail du bouton rond : tout le reste de l’app, avec une recherche.'], ['book', 'Le guide', 'Dans le menu : chaque partie de l’app expliquée.']])
         .map(([ic, t, d]) => '<div class="srow"><span class="mico">' + ICON[ic] + '</span><span class="col grow" style="gap:2px"><span class="mt">' + t + '</span><span class="small mut">' + d + '</span></span></div>').join('') + '</div>'
       + '<button type="button" class="pill gold-btn wide" data-act="wel-end">Commencer</button>';
   }
@@ -1107,7 +1108,7 @@ function sheetMenuLui() {
     + '<div class="mn-tete"><span class="mn-t">Menu</span><label class="mn-s"><span>' + LOUPE + '</span><input id="gsearch" type="search" placeholder="Exercice, séance" aria-label="Rechercher dans l’app" autocomplete="off"></label><button type="button" class="mn-rg" data-act="settings" aria-label="Réglages">' + ICON.gear + '</button></div><div id="gs-res" class="col" style="gap:14px;display:none"></div><div id="gs-menu"><div class="bts">'
     + B('bt-w', 'data-tab="progress"', '<span class="bt-tx"><b>Progrès</b><span>' + esc(info.rank.name) + (info.next ? ', ' + pc + ' % vers ' + info.next.letter : '') + '</span><span class="bar"><span style="width:' + Math.max(4, pc) + '%"></span></span></span><span class="bt-sol"><i>' + info.rank.letter + '</i></span>')
     + B('', 'data-tab="history"', points() + '<b>Historique</b><span>' + plural(n, 'séance', 'séances') + '</span>')
-    + B('', 'data-act="figures"', vg('Handstand Hold') + '<b>Figures</b><span>' + plural(fg, 'étape', 'étapes') + ' sur ' + ft + '</span>')
+    + (progOn() ? B('', 'data-act="figures"', vg('Handstand Hold') + '<b>Figures</b><span>' + plural(fg, 'étape', 'étapes') + ' sur ' + ft + '</span>') : B('', 'data-act="body"', '<em>' + (bodyLog().length ? fr(bodyLog()[0].kg, 1) + '<small> kg</small>' : '—') + '</em><b>Poids</b><span>' + (bodyLog().length ? 'ta dernière pesée' : 'à noter') + '</span>'))
     + B('', 'data-act="porte" data-i="3"', '<em>' + car.pompes.toLocaleString('fr-FR') + '</em><b>Records</b><span>pompes en tout</span>')
     + B('', 'data-tab="exos"', vg('Pistol Squat') + '<b>Exercices</b><span>' + Object.keys(EXOS).length + ' mouvements</span>')
     + B('', 'data-act="porte" data-i="2"', '<em>' + fr(car.km, 1) + '<small> km</small></em><b>Courses</b><span>avec Strava</span>')
@@ -1125,7 +1126,7 @@ Object.assign(ACTIONS, { porte: (el) => { ui.tab = 'progress'; (ui.subtab = ui.s
 const FAN = () => (petit() ? [
   { kind: 'tab', v: 'progress', ic: 'chart', t: 'Progrès' },
   { kind: 'tab', v: 'history', ic: 'clock', t: 'Historique' },
-  roleFab() === 'menu' ? { kind: 'act', v: 'figures', ic: 'medal', t: 'Figures' } : { kind: 'act', v: 'menu', ic: 'grid', t: 'Menu' },
+  roleFab() === 'menu' ? (progOn() ? { kind: 'act', v: 'figures', ic: 'medal', t: 'Figures' } : { kind: 'tab', v: 'exos', ic: 'stack', t: 'Exercices' }) : { kind: 'act', v: 'menu', ic: 'grid', t: 'Menu' },
 ] : [
   { kind: 'tab', v: 'workout', ic: 'dumbbell', t: 'Séance' },
   { kind: 'tab', v: 'progress', ic: 'chart', t: 'Progrès' },
@@ -1262,7 +1263,7 @@ export function render() {
   $('app').innerHTML = html;
   addSecNav();
   document.body.classList.toggle('zen', !!state.settings.zen);
-  document.documentElement.classList.toggle('light', !!state.settings.light && !document.body.classList.contains('accueil')); // le couchant reste un couchant
+  document.documentElement.classList.toggle('light', !!state.settings.light && !document.body.classList.contains('accueil') && !document.body.classList.contains('in-session')); // le couchant reste un couchant, la séance aussi
   document.documentElement.classList.toggle('textbig', !!state.settings.textBig);
   applyBg(ui.tab);
   { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = document.documentElement.classList.contains('light') ? '#FBF3EA' : '#0D0520'; }

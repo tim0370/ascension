@@ -34,7 +34,7 @@ const EXPLO = { ladder: ['Explosive Push Up', 'Clap Push Up'], up: [12] };
 const HAND = { ladder: ['Handstand Hold'], sets: 3, t: 20, bloc: 'Habileté' };
 const LSIT = { ladder: ['Tuck L-Sit', 'L-Sit Hold'], up: [20], sets: 3, t: 10, bloc: 'Habileté' };
 const CROW = { ladder: ['Crow Pose', 'Planche Hold (Tuck)'], up: [30], sets: 3, t: 15, bloc: 'Habileté' };
-const SAUTS = { ladder: ['Jump Squat', 'Tuck Jump'], up: [15] };
+// v107 : plus aucun saut ni mountain climber proposé (pas la place dans sa chambre). Ils restent dans la liste, à ajouter soi-même.
 export const TYPES = {
   push: { label: 'Pompes et épaules', desc: 'Équilibre, pompes, épaules, explosivité', slots: [
     HAND,
@@ -44,10 +44,10 @@ export const TYPES = {
     { ladder: ['Seated Overhead Press (Dumbbell)'], sets: 3, r: 10, w: 10, bloc: 'Muscle' },
     { ladder: ['Hollow Rock'], sets: 2, t: 30, bloc: 'Gainage' },
   ], bonus: [{ ladder: ['Lateral Raise (Dumbbell)'], sets: 2, r: 12, w: 10, bloc: 'Muscle' }, { ladder: ['Wide Push Up'], sets: 2, r: 15, bloc: 'Endurance' }] },
-  legs: { label: 'Jambes et abdos', desc: 'Pistol, fentes, sauts, abdos', slots: [
+  legs: { label: 'Jambes et abdos', desc: 'Pistol, fentes, abdos', slots: [
     Object.assign({ main: true, sets: 4, r: 4, bloc: 'Force' }, PISTOL),
     { main: true, ladder: ['Reverse Lunge'], sets: 4, r: 12, w: 20, bloc: 'Force' },
-    Object.assign({ sets: 3, r: 10, bloc: 'Explosivité' }, SAUTS),
+    { ladder: ['Cossack Squat'], sets: 3, r: 10, bloc: 'Muscle' },
     { ladder: ['Standing Calf Raise (Dumbbell)'], sets: 3, r: 12, w: 10, bloc: 'Muscle' },
     { ladder: ['Hanging Leg Raise'], sets: 3, r: 8, bloc: 'Gainage' },
     { ladder: ['Russian Twist (Bodyweight)'], sets: 2, r: 40, w: 10, bloc: 'Gainage' },
@@ -60,13 +60,13 @@ export const TYPES = {
     { ladder: ['Decline Push Up'], sets: 3, r: 12, bloc: 'Muscle' },
     { ladder: ['Hammer Curl (Dumbbell)'], sets: 3, r: 10, w: 10, bloc: 'Muscle' },
   ], bonus: [{ ladder: ['Bent Over Row (Band)'], sets: 3, r: 12, w: 55, bloc: 'Muscle' }, { ladder: ['Bicep Curl (Band)'], sets: 2, r: 12, bloc: 'Muscle' }] },
-  full: { label: 'Complet', desc: 'Corbeau, pompes, dips, jambes, cardio', slots: [
+  full: { label: 'Complet', desc: 'Corbeau, pompes, dips, jambes', slots: [
     CROW,
     Object.assign({ main: true, sets: 4, r: 15, bloc: 'Endurance' }, POMPES),
     { main: true, ladder: ['Triceps Dip'], sets: 4, r: 10, w: 15, bloc: 'Force' },
     Object.assign({ sets: 3, r: 4, bloc: 'Force' }, PISTOL),
     { ladder: ['Bent Over Row (Dumbbell)'], sets: 3, r: 12, w: 20, bloc: 'Muscle' },
-    { ladder: ['Burpee'], sets: 2, r: 10, bloc: 'Endurance' },
+    { ladder: ['Wall Sit'], sets: 2, t: 60, bloc: 'Endurance' },
   ], bonus: [{ ladder: ['Hollow Rock'], sets: 2, t: 30, bloc: 'Gainage' }, Object.assign({ sets: 2, r: 8, bloc: 'Force' }, PIKE)] },
 };
 
@@ -82,16 +82,15 @@ const WEAK = {
   explo: { name: 'Explosivité', slots: [
     Object.assign({ main: true, sets: 5, r: 5, bloc: 'Explosivité' }, EXPLO),
     { main: true, ladder: ['Explosive Dip'], sets: 4, r: 5, bloc: 'Explosivité' },
-    Object.assign({ sets: 4, r: 6, bloc: 'Explosivité' }, SAUTS),
-    { ladder: ['Burpee'], sets: 3, r: 8, bloc: 'Explosivité' },
-    { ladder: ['Skater Jump'], sets: 2, r: 10, bloc: 'Explosivité' },
+    Object.assign({ sets: 3, r: 4, bloc: 'Force' }, PISTOL),
+    { ladder: ['Hollow Rock'], sets: 3, t: 30, bloc: 'Gainage' },
   ] },
   endu: { name: 'Endurance', slots: [
     { main: true, ladder: ['Push Up'], sets: 3, r: 25, bloc: 'Endurance' },
     { main: true, ladder: ['Triceps Dip'], sets: 3, r: 15, bloc: 'Endurance' },
     { ladder: ['Wall Sit'], sets: 2, t: 60, bloc: 'Endurance' },
     { ladder: ['Plank'], sets: 2, t: 60, bloc: 'Gainage' },
-    { ladder: ['Burpee'], sets: 2, r: 15, bloc: 'Endurance' },
+    { ladder: ['Russian Twist (Bodyweight)'], sets: 2, r: 40, bloc: 'Endurance' },
   ] },
   maitrise: { name: 'Maîtrise du corps', slots: [
     Object.assign({}, HAND, { main: true, sets: 4 }),
@@ -112,7 +111,7 @@ Object.defineProperty(TYPES, 'faible', { enumerable: false, get() { const q = we
 // Programme débutant : 3 séances courtes au poids du corps, qui tournent. Les exercices montent tout seuls
 // (pompes sur les genoux, puis inclinées, puis normales…) quand le cap est atteint.
 const POMPES_DEB = { ladder: ['Knee Push Up', 'Incline Push Up', 'Push Up', 'Decline Push Up'], up: [15, 15, 15] };
-const SQUAT_DEB = { ladder: ['Squat (Bodyweight)', 'Jump Squat'], up: [20] };
+const SQUAT_DEB = { ladder: ['Squat (Bodyweight)', 'Cossack Squat'], up: [20] };
 const PONT_DEB = { ladder: ['Glute Bridge', 'Single Leg Glute Bridge'], up: [20] };
 Object.assign(TYPES, {
   'd-haut': { label: 'Haut du corps', desc: 'Pompes, dos, épaules, gainage', slots: [
@@ -129,14 +128,14 @@ Object.assign(TYPES, {
     { ladder: ['Wall Sit'], sets: 2, t: 20 },
     { ladder: ['Crunch'], sets: 2, r: 12 },
   ], bonus: [{ ladder: ['Single Leg Standing Calf Raise'], sets: 2, r: 12 }, { ladder: ['Side Plank'], sets: 2, t: 15 }] },
-  'd-tout': { label: 'Tout le corps', desc: 'Un peu de tout, avec du cardio', slots: [
+  'd-tout': { label: 'Tout le corps', desc: 'Un peu de tout', slots: [
     Object.assign({ main: true, sets: 3, r: 8 }, POMPES_DEB),
     Object.assign({ main: true, sets: 3, r: 12 }, SQUAT_DEB),
-    { ladder: ['Jumping Jack'], sets: 2, t: 30 },
-    { ladder: ['Mountain Climber'], sets: 2, t: 20 },
+    { ladder: ['Shoulder Taps'], sets: 2, r: 16 },
+    { ladder: ['Superman'], sets: 2, r: 10 },
     Object.assign({ sets: 2, r: 12 }, PONT_DEB),
     { ladder: ['Plank'], sets: 2, t: 20 },
-  ], bonus: [{ ladder: ['Burpee'], sets: 2, r: 6 }, { ladder: ['Superman'], sets: 2, r: 10 }] },
+  ], bonus: [{ ladder: ['Side Plank'], sets: 2, t: 15 }, { ladder: ['Dead Bug'], sets: 2, r: 10 }] },
 });
 // ---------- Full Body, avec des étapes ----------
 // Chaque exercice a une fourchette (lo à hi). Tu montes d'une répétition à la fois ; quand toutes tes séries

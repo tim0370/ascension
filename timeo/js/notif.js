@@ -9,7 +9,7 @@ import { ACTIONS, toast } from './ui.js';
 import { souStatus } from './souplesse.js';
 import { apresIntro } from './soleil.js';
 import { streak } from './quetes.js';
-import { TYPES, nextType, testDue, plan } from './programme.js';
+import { TYPES, nextType, testDue, plan, progOn } from './programme.js';
 import { weekPlan, missedYesterday } from './semaine.js';
 import { activePains, predictions } from './forme.js';
 import { santeRecent, dayKey } from './sante.js';
@@ -52,12 +52,12 @@ export function planItems(withRest) {
   }
   const st = streak();
   const t0 = midnight(now), h = notifHour();
-  const name = testDue() ? 'Re-test du programme' : (TYPES[nextType()] || {}).label || 'Ta séance';
+  const name = !progOn() ? 'Ta séance' : testDue() ? 'Re-test du programme' : (TYPES[nextType()] || {}).label || 'Ta séance';
   let P = null;
   try { P = weekPlan(); } catch (e) { /* plan indisponible : rappels simples */ }
   // Séance du jour : les jours prévus de cette semaine (aujourd'hui compris s'il n'est pas encore l'heure).
   if (kindOn('day')) {
-    const days = P ? P.days.filter((d) => !d.done.length && (d.kind === 'seance' || d.kind === 'course') && d.i >= (new Date(now).getDay() + 6) % 7) : [];
+    const days = P ? P.days.filter((d) => !d.done.length && (d.kind === 'seance' || (d.kind === 'course' && progOn())) && d.i >= (new Date(now).getDay() + 6) % 7) : [];
     // Séance en cours : pas de rappel « séance du jour » pour aujourd'hui (il arrivait pendant la séance).
     const busy = a && midnight(a.start || now) === t0;
     for (const d of days) {
@@ -65,7 +65,7 @@ export function planItems(withRest) {
       if (at <= now) continue;
       if (busy && midnight(at) === t0) continue;
       const run = d.kind === 'course';
-      items.push({ at, title: run ? 'Course du jour' : (d.label || 'Séance du jour'), body: (run ? 'C’est le jour de ta course.' : 'Ta séance du jour t’attend' + (d.sub ? ', ' + d.sub : '') + '.') + (st.n ? ' Ta flamme : ' + st.n + ' semaine' + (st.n > 1 ? 's' : '') + '.' : ''), tag: 'day' });
+      items.push({ at, title: run ? 'Course du jour' : (progOn() && d.label || 'Séance du jour'), body: (run ? 'C’est le jour de ta course.' : 'Ta séance du jour t’attend' + (d.sub && progOn() ? ', ' + d.sub : '') + '.') + (st.n ? ' Ta flamme : ' + st.n + ' semaine' + (st.n > 1 ? 's' : '') + '.' : ''), tag: 'day' });
     }
     // Semaine prochaine (lundi) si l'app n'est pas ouverte d'ici là.
     const dow = (new Date(now).getDay() + 6) % 7;

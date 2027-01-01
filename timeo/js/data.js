@@ -579,7 +579,7 @@ export const RANKS = [
 export const LETTRES = ['E', 'D', 'C', 'B', 'A', 'S', 'Z'];
 export const QUALITES = [
   { id: 'force', name: 'Force', desc: 'Le plus lourd que tu pousses par rapport à ton poids : dips lestés, pompes difficiles, pistol squats.', tips: ['Triceps Dip', 'Archer Push Up', 'Pistol Squat'] },
-  { id: 'explo', name: 'Explosivité', desc: 'Ta capacité à pousser ou sauter le plus vite possible : pompes claquées, dips explosifs, sauts.', tips: ['Clap Push Up', 'Jump Squat', 'Broad Jump'] },
+  { id: 'explo', name: 'Explosivité', desc: 'Ta capacité à pousser ou sauter le plus vite possible : pompes claquées, dips explosifs, sauts.', tips: ['Clap Push Up', 'Explosive Push Up', 'Explosive Dip'] },
   { id: 'vitesse', name: 'Vitesse', desc: 'Ton allure en course, ramenée à un 5 km : courir un peu plus vite chaque dimanche la fait monter.', tips: ['Running'] },
   { id: 'endu', name: 'Endurance', desc: 'Combien tu tiens : le plus de pompes ou de dips d’affilée, ta plus longue course, ton gainage.', tips: ['Push Up', 'Triceps Dip', 'Plank'] },
   { id: 'maitrise', name: 'Maîtrise du corps', desc: 'Les figures qui demandent contrôle et équilibre : équilibre sur les mains, pistol squat, hollow, dragon flag.', tips: ['Handstand Hold', 'Pistol Squat', 'Hollow Rock'] },
@@ -743,13 +743,13 @@ export const FICHES = {
   'Single Leg Glute Bridge': { muscles: 'Fessiers, arrière des cuisses', steps: ['Allongé sur le dos, un pied au sol, l’autre jambe tendue en l’air.', 'Monte les hanches en poussant dans le talon au sol.', 'Garde le bassin bien droit, redescends lentement.'], erreurs: ['Laisser un côté du bassin tomber.', 'Aller trop vite.'], facile: 'Glute Bridge', dur: 'Hip Thrust' },
   'Hip Thrust': { muscles: 'Fessiers, arrière des cuisses', steps: ['Haut du dos contre le bord du banc, pieds au sol, haltère ou gilet sur les hanches.', 'Pousse les hanches vers le haut jusqu’à faire une table.', 'Serre les fessiers en haut, redescends en contrôlant.'], erreurs: ['Cambrer le dos au lieu de monter les hanches.', 'Pieds trop loin.'], facile: 'Glute Bridge', dur: 'Single Leg Glute Bridge' },
   'Wall Sit': { muscles: 'Cuisses', steps: ['Dos collé au mur, descends jusqu’à avoir les cuisses à plat.', 'Genoux au-dessus des chevilles, bras libres.', 'Tiens en respirant.'], erreurs: ['Poser les mains sur les cuisses pour se soulager.', 'Rester trop haut.'], facile: 'Squat (Bodyweight)', dur: 'Pistol Squat' },
-  'Standing Calf Raise (Dumbbell)': { muscles: 'Mollets', steps: ['Debout, avant des pieds sur une marche, talons dans le vide.', 'Monte le plus haut possible sur la pointe des pieds.', 'Redescends lentement sous le niveau de la marche.'], erreurs: ['Rebondir en bas au lieu de contrôler.', 'Plier les genoux.'], facile: 'Jumping Jack', dur: 'Single Leg Standing Calf Raise' },
-  'Single Leg Standing Calf Raise': { muscles: 'Mollets', steps: ['Sur une jambe, avant du pied sur la marche, une main au mur.', 'Monte sur la pointe le plus haut possible.', 'Redescends lentement, talon sous la marche.'], erreurs: ['Aller trop vite.', 'Faire une demi-amplitude.'], facile: 'Standing Calf Raise (Dumbbell)', dur: 'Broad Jump' },
+  'Standing Calf Raise (Dumbbell)': { muscles: 'Mollets', steps: ['Debout, avant des pieds sur une marche, talons dans le vide.', 'Monte le plus haut possible sur la pointe des pieds.', 'Redescends lentement sous le niveau de la marche.'], erreurs: ['Rebondir en bas au lieu de contrôler.', 'Plier les genoux.'], facile: 'Standing Calf Raise (Dumbbell)', dur: 'Single Leg Standing Calf Raise' },
+  'Single Leg Standing Calf Raise': { muscles: 'Mollets', steps: ['Sur une jambe, avant du pied sur la marche, une main au mur.', 'Monte sur la pointe le plus haut possible.', 'Redescends lentement, talon sous la marche.'], erreurs: ['Aller trop vite.', 'Faire une demi-amplitude.'], facile: 'Standing Calf Raise (Dumbbell)', dur: 'Single Leg Standing Calf Raise' },
   'Broad Jump': { muscles: 'Cuisses, fessiers, mollets, explosivité', steps: ['Pieds largeur de hanches, descends en lançant les bras en arrière.', 'Saute le plus loin possible vers l’avant en lançant les bras.', 'Atterris jambes fléchies et tiens l’atterrissage avant de recommencer.'], erreurs: ['Atterrir jambes raides.', 'Enchaîner sans s’arrêter : chaque saut est un effort maximum.'], facile: 'Jump Squat', dur: 'Tuck Jump' },
   // ---------- Gainage ----------
   'Plank': { muscles: 'Abdominaux, gainage', steps: ['Avant-bras au sol, coudes sous les épaules.', 'Corps aligné, fesses et abdominaux serrés.', 'Respire normalement et tiens la position.'], erreurs: ['Monter les fesses ou creuser le dos.', 'Bloquer sa respiration.'], facile: 'Dead Bug', dur: 'Hollow Hold' },
   'Side Plank': { muscles: 'Obliques, gainage', steps: ['Sur le côté, avant-bras au sol sous l’épaule, pieds l’un sur l’autre.', 'Monte les hanches pour faire une ligne droite.', 'Tiens, puis change de côté.'], erreurs: ['Laisser les hanches tomber.', 'Avancer les épaules.'], facile: 'Plank', dur: 'Russian Twist (Bodyweight)' },
-  'Shoulder Taps': { muscles: 'Gainage, épaules', steps: ['Position haute de pompe, pieds écartés.', 'Touche une épaule avec la main opposée sans bouger les hanches.', 'Repose la main et change de côté.'], erreurs: ['Balancer les hanches de gauche à droite.', 'Aller trop vite.'], facile: 'Plank', dur: 'Mountain Climber' },
+  'Shoulder Taps': { muscles: 'Gainage, épaules', steps: ['Position haute de pompe, pieds écartés.', 'Touche une épaule avec la main opposée sans bouger les hanches.', 'Repose la main et change de côté.'], erreurs: ['Balancer les hanches de gauche à droite.', 'Aller trop vite.'], facile: 'Plank', dur: 'Planche Lean' },
   'Mountain Climber': { muscles: 'Gainage, cuisses, cardio', steps: ['Position haute de pompe.', 'Ramène un genou vers la poitrine, puis l’autre, en alternant vite.', 'Garde les fesses basses et les épaules au-dessus des mains.'], erreurs: ['Monter les fesses.', 'Ne pas ramener le genou assez loin.'], facile: 'Shoulder Taps', dur: 'Burpee' },
   'Hollow Hold': { muscles: 'Abdominaux profonds', steps: ['Allongé sur le dos, bas du dos plaqué au sol.', 'Décolle les épaules et les jambes tendues, bras derrière la tête.', 'Tiens la forme de banane en respirant.'], erreurs: ['Laisser le bas du dos se décoller du sol.', 'Monter les jambes trop haut, ce qui rend l’exercice trop facile.'], facile: 'Dead Bug', dur: 'Hollow Rock' },
   'Hollow Rock': { muscles: 'Abdominaux profonds', steps: ['Allongé sur le dos, bas du dos plaqué au sol, bras derrière la tête.', 'Décolle les épaules et les jambes pour former une banane.', 'Balance doucement d’avant en arrière sans casser la forme.'], erreurs: ['Laisser le bas du dos se décoller du sol.', 'Plier aux hanches pendant le balancement.'], facile: 'Hollow Hold', dur: 'Dragon Flag' },
@@ -913,6 +913,19 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 107, items: [
+    'La séance s’ouvre sur tous tes exercices. Tu touches celui que tu fais.',
+    'Un seul gros bouton : « Série faite ». Le chrono est devenu un petit bouton, si tu en as envie.',
+    'Un moins et un plus à côté des séries, pour en retirer une aussi vite que tu en ajoutes.',
+    'Les trois points : remplacer, repos, lest, retirer. Ton record et ta note sont dans « Comment faire ».',
+    'Garde le doigt sur un exercice pour le déplacer. Il suit ton doigt et se pose.',
+    'Plus de sauts ni de mountain climbers proposés. Tu peux toujours les ajouter toi-même.',
+  ], elle: [
+    'Drengr a changé d’allure. Tes séances et tes routines sont toutes là.',
+    'Sur l’accueil, touche une routine, puis garde le doigt sur le soleil pour commencer.',
+    'Pendant la séance, touche un exercice, puis « Série faite ». Garde le doigt dessus pour le déplacer.',
+    'Si tu préfères l’ancien : Réglages, L’app.',
+  ] },
   { v: 106, items: [
     'Ton Drengr s’ouvre maintenant depuis ton ancienne icône, avec toutes tes séances.',
     'Pour revenir à l’ancien : Réglages, L’app.',

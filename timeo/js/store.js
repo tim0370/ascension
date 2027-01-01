@@ -587,7 +587,7 @@ export function importJson(text) {
 // Le tri du 21/12/2026 (« petite app parfaite ») : coach, saison, quêtes, campagne, ombre, duels, défi du mois, figures,
 // hauts faits, bilan du matin, fonds, chronos, mensurations et analyse sont mis de côté, pas effacés.
 // Le mode simple (sans programme, sa sœur) garde tout comme avant. Mettre « false » ici remet tout.
-export const petit = () => !state.settings.noProg;
+export const petit = () => true; // v107 : une seule app pour tous les deux. Sans programme, seul l'accueil change (routines).
 // Les actions mises de côté : retirées du menu, de la recherche, du guide.
 export const COTE = new Set(['coach', 'ia-open', 'season', 'quests', 'camp-all', 'boss', 'duels', 'mch', 'paliers', 'feats', 'checkin', 'forme', 'chrono2', 'measures', 'analyse', 'home-edit', 'lundi', 'level', 'defis', 'profile', 'body']);
 

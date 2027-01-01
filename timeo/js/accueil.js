@@ -1,12 +1,13 @@
 // L'accueil « Couchant » (v95, son choix du 21/12/2026) : le soleil est le bouton « Commencer ».
 // On garde le doigt dessus, la lame le traverse, il se tranche et la séance s'ouvre. Jour de repos ou séance faite :
 // le soleil est couché et l'écran annonce la suite. Le ciel est dans #soir (index.html), derrière #app.
-import { state, exoName, sorted, setText, measureOf, dur, fr } from './store.js';
-import { esc, plural, ACTIONS } from './ui.js';
-import { nextType, testDue, plan, minutes, title, progPlan } from './programme.js';
-import { preview } from './seance.js';
+import { state, exoName, sorted, setText, measureOf, dur, fr, routines } from './store.js';
+import { esc, plural, ACTIONS, ui } from './ui.js';
+import { nextType, testDue, plan, minutes, title, progPlan, progOn } from './programme.js';
+import { preview, nextRoutine, usualTime, startWorkout } from './seance.js';
 import { weekPlan, dayK, soleils } from './semaine.js';
 import { figure } from './anim.js';
+import { render } from './app.js';
 import { forme } from './forme.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
@@ -49,6 +50,27 @@ function prochaine(P) {
   return null;
 }
 
+// Sans programme (sa sœur) : ses routines. Celle du soleil est proposée à tour de rôle ; on en touche une autre pour la prendre.
+function sansProgramme(auj, fin) {
+  const R = routines(), P = weekPlan(), t0 = new Date().setHours(0, 0, 0, 0);
+  for (const d of P.days) d.kind = d.done.length ? 'done' : 'repos'; // aucun jour imposé : on ne montre que ce qui est fait
+  const w = sorted().find((x) => x.start >= t0 && !x.quick && !x.boss);
+  const choix = R.find((r) => r.id === ui.rt), r = choix || nextRoutine();
+  const semaine = soleils(P).replace('data-act="plan"', 'data-tab="history"').replace(/aria-label="[^"]*"/, 'aria-label="' + plural(P.doneN, 'séance', 'séances') + ' cette semaine, voir l’historique"');
+  const rang = (x) => '<button type="button" class="rt' + (r && x.id === r.id ? ' on' : '') + '" data-act="rt-choix" data-id="' + esc(x.id) + '" aria-pressed="' + !!(r && x.id === r.id) + '"><span class="sl-fig">' + figure((x.exercises[0] || {}).name, 'still') + '</span><span class="sl-tx"><b>' + esc(x.label) + '</b><span class="small mut">' + plural(x.exercises.length, 'exercice', 'exercices') + (x.exercises.length ? ', ' + usualTime(x) : '') + '</span></span><i></i></button>';
+  const liste2 = '<div class="ac-t"><b>Mes routines</b>' + (r ? '<button type="button" data-act="routine" data-id="' + esc(r.id) + '">Voir et modifier</button>' : '') + '</div>' + (R.length ? '<div class="rts">' + R.map(rang).join('') + '</div>' : '<span style="font-size:17px;line-height:1.45;color:var(--soft)">Une routine, c’est ta liste d’exercices. Tu la crées une fois, puis tu la refais quand tu veux.</span>')
+    + '<div class="rt-b"><button type="button" class="pill glass" data-act="new-routine">Nouvelle routine</button><button type="button" class="pill glass" data-act="start" data-id="">Séance libre</button></div>';
+  const plus = '<div class="ac-t"><b>Autre chose</b></div><div class="vgs deux">' + [['quick', 'Push Up', 'Pompes du jour'], ['cooldown', 'stretch-dog', 'Retour au calme']].map(([a, f, t]) => '<button type="button" class="vgc" data-act="' + a + '"><span class="vg">' + figure(f, 'still') + '</span><b>' + t + '</b></button>').join('') + '</div>';
+  if (w && !choix) {
+    const min = Math.round((w.end - w.start) / 60e3), recs = w.exercises.reduce((k, e) => k + e.sets.filter((s) => s.pr).length, 0);
+    return { couche: true, html: '<div class="ac">' + haut(auj + (min ? ', ' + min + ' min' : ''), 'C’est fait') + dit(recs ? 'Aujourd’hui' : 'Cette semaine', recs ? plural(recs, 'record battu', 'records battus') : plural(P.doneN, 'séance', 'séances')) + semaine
+      + '<button type="button" class="ac-plus" data-act="detail" data-id="' + esc(w.id) + '">Revoir ta séance du jour</button>' + liste2 + plus + fin + '</div>' };
+  }
+  if (!r) return { couche: false, html: '<div class="ac">' + haut(auj, 'Ta première routine') + soleil('data-act="new-routine"', 'Créer', 'ta liste d’exercices') + liste2 + plus + fin + '</div>' };
+  return { couche: false, html: '<div class="ac">' + haut(auj + (r.exercises.length ? ', ' + usualTime(r) : ''), r.label) + (r.exercises.length ? soleil('data-hold="soleil-go" data-id="' + esc(r.id) + '" aria-label="Commencer ' + esc(r.label) + ' (garde le doigt appuyé)"', 'Commencer', 'garde le doigt') : soleil('data-act="edit-routine" data-id="' + esc(r.id) + '"', 'Remplir', 'elle est encore vide'))
+    + semaine + liste2 + plus + fin + '</div>' };
+}
+
 // Rend { html, couche } : couche = soleil couché (repos ou séance faite).
 export function accueil(alertes) {
   const auj = jourDe(Date.now()), a = state.active;
@@ -58,6 +80,7 @@ export function accueil(alertes) {
     const rows = a.exercises.map((e) => { const n = e.sets.filter((x) => x.done).length; return ligne(exoName(e.name), n === e.sets.length && n ? '<i>fait</i>' : '<b>' + n + ' sur ' + e.sets.length + '</b>', e.name); });
     return { couche: false, html: '<div class="ac">' + haut('Séance en cours', a.label || a.title) + soleil('data-tab="workout"', 'Reprendre', ok + ' sur ' + plural(tot, 'série', 'séries')) + liste(rows, 'data-tab="workout"') + fin + '</div>' };
   }
+  if (!progOn()) return sansProgramme(auj, fin);
   const t0 = new Date().setHours(0, 0, 0, 0), P = weekPlan(), t = P.days.find((d) => d.today);
   const fait = sorted().filter((w) => w.start >= t0 && !w.quick && !w.boss), lift = fait.find((w) => !isRun(w)), run = fait.find(isRun);
   const type = testDue() ? 'test' : nextType();
@@ -91,6 +114,7 @@ Object.assign(ACTIONS, {
   'soleil-go': (el) => {
     if (el.classList.contains('tranche')) return;
     el.classList.add('tranche');
-    setTimeout(() => { el.classList.remove('tranche'); ACTIONS['prog-start'](el); }, 220);
+    setTimeout(() => { el.classList.remove('tranche'); if (el.dataset.id) { ui.rt = ''; startWorkout(el.dataset.id); } else ACTIONS['prog-start'](el); }, 220);
   },
+  'rt-choix': (el) => { ui.rt = el.dataset.id; render(); scrollTo({ top: 0, behavior: 'smooth' }); },
 });

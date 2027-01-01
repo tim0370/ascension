@@ -10,7 +10,7 @@ export const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
 export const toNum = (v) => parseFloat(String(v).replace(',', '.')) || 0;
 
 // Numéro de version affiché dans les réglages. À augmenter avec VERSION dans sw.js et NEWS dans data.js.
-export const VERSION = 106;
+export const VERSION = 107;
 // Vrai quand l'app est ouverte à l'ancienne adresse, à côté du Drengr de sa sœur (…/ascension/timeo/).
 export const chezElle = location.pathname.includes('/ascension/timeo/');
 
@@ -183,7 +183,7 @@ export function sheet(html, layer, cls) {
   // Une croix reste toujours visible en haut à droite ; on peut aussi tirer la fenêtre vers le bas (voir app.js).
   const x = '<button type="button" class="sheet-x" data-act="' + (layer === 2 ? 'close2' : 'close') + '" aria-label="Fermer">' + ICON.x + '</button>';
   box.innerHTML = '<div class="sheet' + (cls ? ' ' + cls : '') + (open ? ' noanim' : '') + '"><div>' + x + html + '</div></div>';
-  if (/\bfull\b/.test(cls || '')) naissance(box.firstElementChild);
+  if (/\bfull\b/.test(cls || '') && !/\bmonte\b/.test(cls)) naissance(box.firstElementChild);
   document.body.classList.add('locked'); // la page derrière ne défile plus
 }
 // v66 : une fenêtre fermée ne disparaît plus d'un coup : une copie redescend pendant 0,24 s
