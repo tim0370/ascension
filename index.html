@@ -15,7 +15,12 @@
 <style>html, body { background: #0D0520; margin: 0; } .splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #FFF6E3; font: 800 20px/1 'Bricolage Grotesque', system-ui, sans-serif; opacity: 0; animation: spl 1.2s ease-in-out 1.2s infinite alternate; } body:has(.splash) #fab, body:has(.splash) #hero, body:has(.splash) #soir { display: none; } .splash svg { width: 56px; height: 56px; } @keyframes spl { from { opacity: .55; } to { opacity: 1; } } html.demarre body > *:not(#intro) { opacity: 0 !important; }</style>
 <script>
 // v101 : ce téléphone a choisi la version de Timeo (Réglages, À propos) : on l'ouvre tout de suite, sans lancer celle-ci.
-try { if (localStorage.getItem('drengr.timeo') === '1') { window.__timeo = true; location.replace('timeo/' + location.hash); } } catch (e) {}
+// v102 : une seule app pour tous les deux, dans timeo/. On y passe tout seul la première fois qu'il y a du réseau
+// (sinon la page ne serait pas encore dans le téléphone). Celui qui a choisi « Revenir à l'ancien » reste ici.
+try {
+  if (localStorage.getItem('drengr.timeo') === '1') { window.__timeo = true; location.replace('timeo/' + location.hash); }
+  else if (localStorage.getItem('drengr.ancien') !== '1') fetch('timeo/sw.js?fresh=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (r.ok) { localStorage.setItem('drengr.timeo', '1'); if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(function () {}); location.replace('timeo/'); } }).catch(function () {});
+} catch (e) {}
 // v96 : tant que l'animation de démarrage n'est pas finie, tout le reste est caché (un fond uni, rien d'autre).
 // Le contrôle toutes les 200 ms rend l'écran même si l'animation n'est jamais partie (mode séance, vieux fichier en cache, erreur).
 if (!/[?&]maj=/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
