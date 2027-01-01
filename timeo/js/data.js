@@ -913,6 +913,14 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 109, items: [
+    '« Tu progresses » compare maintenant à poids égal. Avant, des dips sans lest pouvaient passer pour un gain sur des dips lestés.',
+    'Si tu as changé de poids, l’app le dit, sans annoncer un faux progrès.',
+    'Record : il faut battre ta série au même poids, ou porter plus lourd que jamais. Tes anciens records ne bougent pas.',
+    '« Autre chose » a quitté l’écran Séance : Pompes du jour et Mes routines sont dans le menu.',
+  ], elle: [
+    '« Tu progresses » compare maintenant à poids égal : les chiffres sont plus justes.',
+  ] },
   { v: 108, items: [
     'Sous ta séance, « Tu progresses » : tes trois plus belles hausses, avec leur courbe.',
     'Au programme : le nombre à viser aujourd’hui, et ce que tu avais fait la dernière fois.',

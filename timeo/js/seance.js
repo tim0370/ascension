@@ -7,7 +7,7 @@ import { figure } from './anim.js';
 import { progHero, progCard, progDone, progPlan, progOn, modelMin } from './programme.js';
 import { predictions, whenTxt, checkin, dayKey } from './forme.js';
 import { p30Done } from './prog30.js';
-import { top as meilleure, ecart, serie, valeur, val } from './forces.js';
+import { top as meilleure, auPoids, ecart, serie, valeur, val } from './forces.js';
 import { camOk } from './camera.js';
 import { TESTS, percentile } from './test.js';
 import { dailyQuests, feats } from './quetes.js';
@@ -15,7 +15,7 @@ import { beep, wakeAudio } from './sound.js';
 import { bodyLog } from './stats.js';
 import { season, TIER_XP, TIERS } from './saison.js';
 import { petit,
-  state, save, exoName, lastSets, kindOf, sorted, xpOf, totalXp, levelInfo, countPrs, isRecord, bestBefore,
+  state, save, exoName, lastSets, kindOf, sorted, xpOf, totalXp, levelInfo, countPrs, vraiRecord, bestBefore,
   fr, dur, clock, dateFr, setText, isBand, exoHistory, routines, measureOf, lestOf, restOf, setPref, prefOf,
 } from './store.js';
 import { scene, demande, hint, buzz, $, esc, norm, clean, plural, toNum, ui, ACTIONS, ICON, checkDark, toast, toastUndo, sheet, closeSheet, closeSheet2, closeBtn, burst, recordFx, setsSummary, chartSvg, xpFly, levelUp as levelUp_ } from './ui.js';
@@ -831,7 +831,7 @@ function sheetSummary(w, label, xpBefore, qNew, fNew) {
   // On compare les meilleures séries, lest compris. Une série de plus est annoncée comme une série de plus, pas comme de la force.
   const lines = w.exercises.map((e) => {
     const old = sorted().find((o) => o.id !== w.id && o.start < w.start && o.exercises.some((x) => x.name === e.name)), pe = old && old.exercises.find((x) => x.name === e.name);
-    const b = meilleure(e.name, e.sets), a = pe && meilleure(e.name, pe.sets), k = pe ? e.sets.length - pe.sets.length : 0;
+    const b = meilleure(e.name, e.sets), a = pe && ((b && auPoids(pe.sets.filter((x) => !!x.r === !!b.r), b.w || 0)) || meilleure(e.name, pe.sets)), k = pe ? e.sets.length - pe.sets.length : 0;
     const ec = a && b && !!a.r === !!b.r ? ecart(e.name, a, b) : null, rec = e.sets.find((x) => x.pr);
     return { name: e.name, b, a, ec, rec: rec && e.sets.filter((x) => x.pr).sort((x, y) => valeur(e.name, y) - valeur(e.name, x))[0], text: e.sets.map((x) => setText(x, e.name)).join(', '),
       k: k ? Math.abs(k) + ' série' + (Math.abs(k) > 1 ? 's' : '') + (k > 0 ? ' de plus' : ' de moins') : '' };
@@ -839,9 +839,9 @@ function sheetSummary(w, label, xpBefore, qNew, fNew) {
   const gain = (l) => valeur(l.name, l.b) / Math.max(0.01, valeur(l.name, l.a));
   const recs = lines.filter((l) => l.rec), ups = lines.filter((l) => l.ec && l.ec.sens > 0).sort((a, b) => gain(b) - gain(a));
   // L'ancien record : ta meilleure série d'avant, à ce lest ou plus lourd. Aucune : c'est le lest lui-même qui est nouveau.
-  const avant = (l) => Math.max(0, ...sorted().filter((o) => o.start < w.start).flatMap((o) => o.exercises.filter((x) => x.name === l.name).flatMap((x) => x.sets.filter((q) => (q.w || 0) >= (l.rec.w || 0)).map(val))));
-  const R = recs.map((l) => ({ l, av: avant(l) })).sort((a, b) => (b.av ? val(b.l.rec) / b.av : 1.5) - (a.av ? val(a.l.rec) / a.av : 1.5));
-  const detail = (r) => (r.av ? serie(r.l.rec, r.l.name) + ', contre ' + r.av + (r.l.rec.r ? '' : ' s') + ' avant' : serie(r.l.rec, r.l.name) + ', jamais porté avant');
+  const avant = (l) => sorted().filter((o) => o.start < w.start).flatMap((o) => o.exercises.filter((x) => x.name === l.name).flatMap((x) => x.sets.filter((q) => (q.w || 0) >= (l.rec.w || 0) && val(q)))).sort((a, b) => val(b) - val(a) || (a.w || 0) - (b.w || 0))[0] || null;
+  const R = recs.map((l) => { const s = avant(l); return { l, s, av: s ? val(s) : 0 }; }).sort((a, b) => (b.av ? val(b.l.rec) / b.av : 1.5) - (a.av ? val(a.l.rec) / a.av : 1.5));
+  const detail = (r) => (r.av ? serie(r.l.rec, r.l.name) + ', contre ' + ((r.s.w || 0) === (r.l.rec.w || 0) ? r.av + (r.l.rec.r ? '' : ' s') : serie(r.s, r.l.name)) + ' avant' : serie(r.l.rec, r.l.name) + ', jamais porté avant');
   const pl = w.plan || null, short = pl && pl.planned && pl.done / pl.planned < 0.75, mn = Math.round((w.end - w.start) / 60e3);
   const star = R[0] || null, up = !star && !short ? ups[0] : null, g = star ? star.l.rec : up ? up.b : null;
   const titre = star ? (R.length > 1 ? R.length + ' records battus' : 'Record battu') : up ? 'Plus fort qu’avant' : short ? 'C’est noté' : 'C’est fait';
@@ -1063,7 +1063,7 @@ Object.assign(ACTIONS, {
     if (!(time ? s.t : s.r)) { toast(time ? 'Indique la durée' : 'Indique les répétitions'); return; }
     s.done = true;
     const amt = (x) => x.r || x.t || 0;
-    const record = isRecord(ex.name, s) && !ex.sets.some((x) => x !== s && x.done && (x.w || 0) >= (s.w || 0) && amt(x) >= amt(s));
+    const record = vraiRecord(ex.name, s) && !ex.sets.some((x) => x !== s && x.done && (x.w || 0) >= (s.w || 0) && amt(x) >= amt(s));
     const old = record && bestBefore(ex.name, s, ex.sets.filter((x) => x !== s && x.done && amt(x)));
     if (record) s.pr = true;
     const gh = a.prog && !a.test ? ghostOf(ex, a.setIdx) : null;

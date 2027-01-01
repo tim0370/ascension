@@ -372,6 +372,17 @@ export function isRecord(name, s, before, skipId) {
 
 // v94 : ce que la série vient de battre, pour l'afficher au moment du record. Avec un lest égal ou plus lourd : le plus de répétitions ;
 // sinon (jamais fait aussi lourd) : la série la plus lourde d'avant. also = séries déjà validées dans la séance en cours.
+// v109 : un vrai record bat ta série au même poids, ou porte plus lourd que jamais. Un poids intermédiaire jamais essayé
+// (10 kg quand tu as déjà fait 15) n'en est pas un. Les séances d'avant gardent leurs records et leurs points.
+export function vraiRecord(name, s, before, skipId) {
+  if (!isRecord(name, s, before, skipId)) return false;
+  const w = s.w || 0; let max = 0;
+  for (const o of state.workouts) {
+    if (o.id === skipId || (before && o.start >= before)) continue;
+    for (const e of o.exercises) if (e.name === name) for (const x of e.sets) if (amount(x)) { if ((x.w || 0) === w) return true; max = Math.max(max, x.w || 0); }
+  }
+  return w > max;
+}
 export function bestBefore(name, s, also) {
   const w = s.w || 0, all = (also || []).slice();
   for (const o of state.workouts) for (const e of o.exercises) if (e.name === name) for (const x of e.sets) if (x.done !== false && amount(x)) all.push(x);
@@ -398,13 +409,14 @@ export function dedupRuns() {
   return n;
 }
 
+const STRICT = new Date(2027, 0, 1).getTime(); // v109 : la règle stricte vaut à partir de ce jour
 // Marque les séries record d'une séance (s.pr) et compte les exercices concernés (w.prs).
 export function countPrs(w) {
   let n = 0;
   for (const e of w.exercises) {
     if (e.name === 'Running') continue;
     let any = false;
-    for (const s of e.sets) { if (isRecord(e.name, s, w.start, w.id)) { s.pr = true; any = true; } else delete s.pr; }
+    for (const s of e.sets) { if ((w.start >= STRICT ? vraiRecord : isRecord)(e.name, s, w.start, w.id)) { s.pr = true; any = true; } else delete s.pr; }
     if (any) n += 1;
   }
   return n;

@@ -24,7 +24,7 @@ import { bossCard, weekBoss } from './boss.js';
 import './course.js';
 import { figure } from './anim.js';
 import { monthBanner, careerTotals, defaultMonth } from './bilan.js';
-import { quickCard } from './jour.js';
+import { quickCard, pushToday } from './jour.js';
 import './chrono.js';
 import './retour.js';
 import { coachCard } from './coach.js';
@@ -1113,6 +1113,8 @@ function sheetMenuLui() {
     + B('', 'data-tab="exos"', vg('Pistol Squat') + '<b>Exercices</b><span>' + Object.keys(EXOS).length + ' mouvements</span>')
     + B('', 'data-act="porte" data-i="3"', '<em>' + fr(car.km, 1) + '<small> km</small></em><b>Courses</b><span>avec Strava</span>')
     + B('', 'data-act="bilan"', '<em class="mot">' + mois + '</em><b>Bilan du mois</b><span>en plein écran</span>')
+    // v109 : « Autre chose » a quitté son écran Séance ; ses deux raccourcis utiles sont ici. Sa sœur les garde sous ses routines.
+    + (progOn() ? B('', 'data-act="quick"', '<em>' + pushToday() + '</em><b>Pompes du jour</b><span>hors séance, but 100</span>') + B('', 'data-act="routines"', vg('Push Up') + '<b>Mes routines</b><span>modifier ta séance</span>') : '')
     + '</div></div>', 1, 'full menu mnl');
 }
 function sheetMenu() {

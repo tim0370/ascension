@@ -33,10 +33,6 @@ const dit = (a, b) => '<div class="ac-milieu"><div class="ac-dit" style="align-s
 
 // Le reste de l'ancien onglet Séance, sous le programme du jour (v105 : accueil et séance ne font plus qu'un).
 const auProgramme = (type, court) => '<div class="ac-t"><b>Au programme</b>' + (court && type !== 'test' ? '<button type="button" data-act="prog-start" data-type="' + type + '" data-mode="court">Version courte</button>' : '') + '</div>';
-function autres() {
-  const V = (act, fig, t) => '<button type="button" class="vgc" data-act="' + act + '"><span class="vg">' + figure(fig, 'still') + '</span><b>' + t + '</b></button>';
-  return '<div class="ac-t"><b>Autre chose</b></div><div class="vgs">' + V('routines', 'Push Up', 'Mes routines') + V('quick', 'Archer Push Up', 'Pompes du jour') + V('cooldown', 'stretch-dog', 'Retour au calme') + '</div>';
-}
 // La prochaine séance prévue après aujourd'hui (cette semaine, sinon le premier jour possible de la suivante).
 function prochaine(P) {
   const t = P.days.find((d) => d.today), n = P.days.find((d) => d.i > t.i && (d.kind === 'seance' || d.kind === 'course'));
@@ -89,12 +85,12 @@ export function accueil(alertes) {
 
   if (t.kind === 'seance' && !lift) {
     return { couche: false, html: '<div class="ac">' + haut(auj + ', environ ' + minutes(plan(type, mode), type === 'test') + ' min' + (mode ? ', allégée' : '') + (t.run ? ', puis la course' : ''), title(type)) + soleil(commencer, 'Commencer', 'garde le doigt')
-      + soleils(P) + auProgramme(type, 1) + liste(seance(type, mode), 'data-act="prog" aria-label="Voir la séance en détail"') + hausses() + autres() + fin + '</div>' };
+      + soleils(P) + auProgramme(type, 1) + liste(seance(type, mode), 'data-act="prog" aria-label="Voir la séance en détail"') + hausses() + fin + '</div>' };
   }
   // Dimanche, séance faite (ou jour de course seule) : il reste la course, que Strava enregistre.
   if (!run && ((t.kind === 'course') || (t.run && lift))) {
     return { couche: false, html: '<div class="ac">' + haut(auj + (lift ? ', séance faite' : ''), 'Course') + soleil('data-act="run"', 'Mes courses', 'lance Strava pour courir')
-      + '<span style="font-size:17px;font-weight:500;color:var(--soft)">Ta course arrive ici toute seule après Strava.</span>' + (lift ? '<button type="button" class="ac-plus" data-act="detail" data-id="' + esc(lift.id) + '">Revoir ta séance du jour</button>' : '<button type="button" class="ac-plus" data-act="prog">Faire une séance à la place</button>') + autres() + fin + '</div>' };
+      + '<span style="font-size:17px;font-weight:500;color:var(--soft)">Ta course arrive ici toute seule après Strava.</span>' + (lift ? '<button type="button" class="ac-plus" data-act="detail" data-id="' + esc(lift.id) + '">Revoir ta séance du jour</button>' : '<button type="button" class="ac-plus" data-act="prog">Faire une séance à la place</button>') + fin + '</div>' };
   }
   const n = prochaine(P), suite = n ? (n.course ? 'Course ' : '') + n.jour.toLowerCase() : '';
   const w = lift || run;
@@ -103,10 +99,10 @@ export function accueil(alertes) {
     const r0 = isRun(w) && w.exercises[0].sets[0];
     const rows = r0 ? [ligne('Distance', '<b>' + fr(r0.d || 0) + ' km</b>'), ligne('Temps', '<b>' + dur(r0.t || 0) + '</b>')] : w.exercises.map((e) => ligne(exoName(e.name), e.sets.every((s) => s.r) ? '<b>' + e.sets.map((s) => s.r).join(', ') + '</b>' + (e.sets.some((s) => s.w) ? ' <i>' + kg(Math.max(...e.sets.map((s) => s.w || 0))) + '</i>' : '') : '<b>' + esc(e.sets.map((s) => setText(s, e.name)).join(', ')) + '</b>', e.name));
     return { couche: true, html: '<div class="ac">' + haut(auj + (min ? ', ' + min + ' min' : ''), 'C’est fait') + (recs ? dit('Aujourd’hui', plural(recs, 'record battu', 'records battus')) : dit('Prochaine séance', suite || 'quand tu veux'))
-      + soleils(P) + liste(rows, 'data-act="detail" data-id="' + esc(w.id) + '"') + (recs && suite ? '<span style="font-size:16px;color:var(--mut);margin-top:8px">Prochaine séance ' + esc(suite) + '</span>' : '') + hausses() + autres() + fin + '</div>' };
+      + soleils(P) + liste(rows, 'data-act="detail" data-id="' + esc(w.id) + '"') + (recs && suite ? '<span style="font-size:16px;color:var(--mut);margin-top:8px">Prochaine séance ' + esc(suite) + '</span>' : '') + hausses() + fin + '</div>' };
   }
   return { couche: true, html: '<div class="ac">' + haut(auj, 'Repos') + dit('Prochaine séance', suite || 'quand tu veux')
-    + soleils(P) + '<button type="button" class="pill glass wide ac-auj" data-act="prog-start" data-type="' + type + '" data-mode="">La faire aujourd’hui</button>' + auProgramme(type, 1) + liste(seance(type, ''), 'data-act="prog" aria-label="Voir la prochaine séance"') + hausses() + autres() + fin + '</div>' };
+    + soleils(P) + '<button type="button" class="pill glass wide ac-auj" data-act="prog-start" data-type="' + type + '" data-mode="">La faire aujourd’hui</button>' + auProgramme(type, 1) + liste(seance(type, ''), 'data-act="prog" aria-label="Voir la prochaine séance"') + hausses() + fin + '</div>' };
 }
 
 Object.assign(ACTIONS, {
