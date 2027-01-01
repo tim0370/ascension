@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Drengr</title>
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0D0520">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Drengr">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/drengr-180.png">
+<link rel="icon" href="icons/drengr-180.png">
+<style>html, body { background: #0D0520; margin: 0; } .splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #FFF6E3; font: 800 20px/1 'Bricolage Grotesque', system-ui, sans-serif; opacity: 0; animation: spl 1.2s ease-in-out 1.2s infinite alternate; } body:has(.splash) #fab, body:has(.splash) #hero, body:has(.splash) #soir { display: none; } .splash svg { width: 56px; height: 56px; } @keyframes spl { from { opacity: .55; } to { opacity: 1; } } html.demarre body > *:not(#intro) { opacity: 0 !important; }</style>
+<script>
+// v96 : tant que l'animation de démarrage n'est pas finie, tout le reste est caché (un fond uni, rien d'autre).
+// Le contrôle toutes les 200 ms rend l'écran même si l'animation n'est jamais partie (mode séance, vieux fichier en cache, erreur).
+if (!/[?&]maj=/.test(location.search) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.documentElement.classList.add('demarre');
+  var garde = setInterval(function () {
+    if (!document.body || document.querySelector('.splash') || document.getElementById('intro') || !document.getElementById('app')) return;
+    clearInterval(garde); document.documentElement.classList.remove('demarre');
+  }, 200);
+}
+</script>
+<link rel="preload" as="font" type="font/woff2" href="fonts/bricolage.woff2" crossorigin><link rel="preload" as="image" href="img/demarrage/ciel.webp"><link rel="preload" as="image" href="img/demarrage/nuages.webp"><link rel="preload" as="image" href="img/demarrage/collines.webp">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="bg" aria-hidden="true"></div>
+<svg id="figdefs" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><defs>
+  <linearGradient id="fgBody" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" style="stop-color:var(--fig-b1)"/><stop offset="1" style="stop-color:var(--fig-b2)"/></linearGradient>
+  <linearGradient id="fgFar" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" style="stop-color:var(--fig-f1)"/><stop offset="1" style="stop-color:var(--fig-f2)"/></linearGradient>
+  <radialGradient id="fgHead" cx="0.36" cy="0.3" r="0.75"><stop offset="0" style="stop-color:var(--fig-b0)"/><stop offset="1" style="stop-color:var(--fig-b2)"/></radialGradient>
+  <linearGradient id="fgMus" x1="0" y1="0" x2="0.5" y2="1"><stop offset="0" style="stop-color:var(--fig-m1)"/><stop offset="1" style="stop-color:var(--fig-m2)"/></linearGradient>
+  <linearGradient id="fgShade" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.3"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.3"/></linearGradient>
+</defs></svg>
+<div id="hero" aria-hidden="true"></div>
+<div id="soir" aria-hidden="true"><div><img class="ci" src="img/demarrage/ciel.webp" alt=""><img class="ci cd" src="img/demarrage/ciel-doux.webp" alt=""><img class="nu" src="img/demarrage/nuages.webp" alt=""><i class="ombre"></i><i class="sol"></i><img class="co" src="img/demarrage/collines.webp" alt=""><i class="fin"></i></div></div>
+<main id="app"><div class="splash" aria-label="Chargement"><svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(-24 24 24)" fill="#FFC85A"><path d="M9 22.6a17 17 0 0 1 34 0Z"/><path d="M5 25.4a17 17 0 0 0 34 0Z"/></g></svg><span>Drengr</span></div></main>
+<div id="rest"></div>
+<div id="barre" aria-hidden="true"></div>
+<div id="fan" aria-hidden="true"></div>
+<button type="button" class="fab" id="fab" aria-label="Séance (garde le doigt dessus pour les autres écrans)"><svg class="f-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg><svg class="f-a" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><rect x="4.5" y="4.5" width="6" height="6" rx="1.8"/><rect x="13.5" y="4.5" width="6" height="6" rx="1.8"/><rect x="4.5" y="13.5" width="6" height="6" rx="1.8"/><rect x="13.5" y="13.5" width="6" height="6" rx="1.8"/></svg><svg class="fabx" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+<div id="sheet"></div>
+<div id="sheet2"></div>
+<div id="toast"></div>
+<script>
+// Secours : si l'app ne démarre pas (fichier en cache cassé, erreur), on affiche le problème et un bouton pour tout recharger.
+(function () {
+  var errs = [];
+  function note(m) { if (m && errs.length < 4) errs.push(String(m).slice(0, 300)); }
+  window.addEventListener('error', function (e) { note(e.target && e.target.src ? 'Fichier non chargé : ' + e.target.src.split('/').pop() : (e.message || 'Erreur') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')); }, true);
+  window.addEventListener('unhandledrejection', function (e) { note(e.reason && (e.reason.message || e.reason)); });
+  window.__repair = function () {
+    var done = function () { location.replace('./?maj=' + Date.now()); };
+    try {
+      var p = [];
+      if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.scope === new URL('./', location.href).href && x.unregister(); })); }));
+      if (window.caches) p.push(caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return x.indexOf('timeo-') === 0 && caches.delete(x); })); }));
+      Promise.all(p).then(done, done);
+      setTimeout(done, 3000);
+    } catch (e) { done(); }
+  };
+  setTimeout(function () {
+    var main = document.getElementById('app');
+    if (window.__ascOk || (main && main.children.length && !main.querySelector('.splash') && !errs.length)) return;
+    var app = document.createElement('div');
+    app.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#0D0520;overflow:auto;padding-top:env(safe-area-inset-top)';
+    document.documentElement.classList.remove('demarre');
+    document.body.appendChild(app);
+    app.innerHTML = '<section style="margin:40px 16px;padding:20px;border-radius:20px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#F4F2FB;font:15px/1.45 -apple-system,system-ui,sans-serif">'
+      + '<div style="font-weight:700;font-size:19px;margin-bottom:6px">L’app n’a pas démarré</div>'
+      + '<div style="opacity:.75;margin-bottom:14px">Tes données ne sont pas touchées. Touche le bouton pour recharger l’app depuis Internet.</div>'
+      + '<button type="button" onclick="__repair()" style="width:100%;height:52px;border:0;border-radius:26px;background:#FFC24A;color:#2B0A4F;font-weight:700;font-size:16px">Réparer l’app</button>'
+      + (errs.length ? '<div style="margin-top:14px;font:12px/1.4 ui-monospace,monospace;opacity:.6;word-break:break-word">' + errs.map(function (m) { return m.replace(/[<>&]/g, ''); }).join('<br>') + '</div>' : '')
+      + '</section>';
+  }, 5000);
+})();
+</script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

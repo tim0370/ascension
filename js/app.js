@@ -647,6 +647,7 @@ function sheetSettings() {
     srow('welcome', 'star', 'Revoir la présentation'),
     srow('news', 'star', 'Nouveautés'),
     srow('update', 'up', 'Mettre à jour', 'version ' + VERSION),
+    srow('timeo', 'star', 'Passer à la version de Timeo'),
   ].filter(Boolean));
   sheet(h + closeBtn);
   if (ui.sub && $('sheet2').firstElementChild) sheetSub(ui.sub);
@@ -867,6 +868,14 @@ Object.assign(ACTIONS, {
     });
   },
   news: () => sheetNews(),
+  // v101 : la version de Timeo vit dans timeo/, avec les mêmes séances. Le choix est gardé dans ce téléphone (lu par index.html).
+  timeo: async () => {
+    if (state.active) { toast('Finis d’abord ta séance en cours'); return; }
+    if (!confirm('Passer à la version de Timeo ? L’app s’ouvrira toujours sur elle. Tes séances restent, et tu pourras revenir depuis ses réglages.')) return;
+    try { const r = await fetch('timeo/sw.js?fresh=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('timeo'); } catch (e) { toast('Il faut du réseau pour changer de version'); return; }
+    try { localStorage.setItem('drengr.timeo', '1'); } catch (e) { toast('Changement impossible sur ce téléphone'); return; }
+    location.replace('timeo/');
+  },
   season: () => sheetSeason(),
   'season-img': () => shareImage(...seasonImage()),
   update: async () => {

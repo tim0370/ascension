@@ -1,0 +1,96 @@
+// L'accueil « Couchant » (v95, son choix du 21/12/2026) : le soleil est le bouton « Commencer ».
+// On garde le doigt dessus, la lame le traverse, il se tranche et la séance s'ouvre. Jour de repos ou séance faite :
+// le soleil est couché et l'écran annonce la suite. Le ciel est dans #soir (index.html), derrière #app.
+import { state, exoName, sorted, setText, measureOf, dur, fr } from './store.js';
+import { esc, plural, ACTIONS } from './ui.js';
+import { nextType, testDue, plan, minutes, title, progPlan } from './programme.js';
+import { preview } from './seance.js';
+import { weekPlan, dayK, soleils } from './semaine.js';
+import { figure } from './anim.js';
+import { forme } from './forme.js';
+
+const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const jourDe = (ms) => JOURS[(new Date(ms).getDay() + 6) % 7];
+const isRun = (w) => w.exercises.some((e) => e.name === 'Running');
+const kg = (w) => String(Math.round(w * 10) / 10).replace('.', ',') + ' kg';
+
+// « 3 × 4 » et le lest à côté ; « 3 × 9 à 11 » si les séries ne visent pas toutes pareil.
+function cible(name, sets, goals) {
+  const t = measureOf(name) === 'time', f = t ? 't' : 'r';
+  const V = sets.map((s, i) => (goals && goals[i] && goals[i][f]) || s[f] || 0), W = Math.max(0, ...sets.map((s) => s.w || 0));
+  const lo = Math.min(...V), hi = Math.max(...V);
+  return '<b>' + sets.length + ' × ' + (!hi ? 'max' : lo === hi ? hi : lo + ' à ' + hi) + (t && hi ? ' s' : '') + '</b>' + (W ? ' <i>' + kg(W) + '</i>' : '');
+}
+const ligne = (n, v, f) => '<span>' + (f ? '<span class="ac-fig">' + figure(f, 'still') + '</span>' : '') + '<span class="ell">' + esc(n) + '</span><span style="white-space:nowrap">' + v + '</span></span>';
+function liste(rows, attr) { return '<button type="button" class="ac-liste" ' + attr + '>' + rows.join('') + '</button>'; }
+const seance = (type, mode) => preview(progPlan(type, mode)).map((e) => ligne(exoName(e.name), cible(e.name, e.sets, e.goals), e.name));
+
+const haut = (sub, t) => '<div class="ac-haut"><span>' + esc(sub) + '</span><h1' + (t.length > 16 ? ' class="long"' : t.length > 10 ? ' class="moyen"' : '') + '>' + esc(t) + '</h1></div>';
+const disque = '<i class="dq"><i class="dm d1"></i><i class="dm d2"></i><i class="lame"></i></i>';
+const soleil = (attr, big, small) => '<div class="ac-milieu"><button type="button" class="soleil" ' + attr + '>' + disque + '<span class="tx"><b>' + esc(big) + '</b><span>' + esc(small) + '</span></span></button></div>';
+const dit = (a, b) => '<div class="ac-milieu"><div class="ac-dit" style="align-self:flex-start"><span>' + esc(a) + '</span><b>' + esc(b) + '</b></div></div>';
+
+// Le reste de l'ancien onglet Séance, sous le programme du jour (v105 : accueil et séance ne font plus qu'un).
+const auProgramme = (type, court) => '<div class="ac-t"><b>Au programme</b>' + (court && type !== 'test' ? '<button type="button" data-act="prog-start" data-type="' + type + '" data-mode="court">Version courte</button>' : '') + '</div>';
+function autres() {
+  const V = (act, fig, t) => '<button type="button" class="vgc" data-act="' + act + '"><span class="vg">' + figure(fig, 'still') + '</span><b>' + t + '</b></button>';
+  return '<div class="ac-t"><b>Autre chose</b></div><div class="vgs">' + V('routines', 'Push Up', 'Mes routines') + V('quick', 'Archer Push Up', 'Pompes du jour') + V('cooldown', 'stretch-dog', 'Retour au calme') + '</div>';
+}
+// La prochaine séance prévue après aujourd'hui (cette semaine, sinon le premier jour possible de la suivante).
+function prochaine(P) {
+  const t = P.days.find((d) => d.today), n = P.days.find((d) => d.i > t.i && (d.kind === 'seance' || d.kind === 'course'));
+  if (n) return { jour: n.i === t.i + 1 ? 'Demain' : n.name, course: n.kind === 'course', type: n.type };
+  const mon = P.days[0].a;
+  for (let k = 7; k < 21; k++) {
+    const i = k % 7, d = new Date(mon); d.setDate(d.getDate() + k);
+    if ((P.poss && !P.poss.includes(i)) || (state.noDays || {})[dayK(d.getTime())]) continue;
+    return { jour: k === t.i + 1 ? 'Demain' : JOURS[i], course: false };
+  }
+  return null;
+}
+
+// Rend { html, couche } : couche = soleil couché (repos ou séance faite).
+export function accueil(alertes) {
+  const auj = jourDe(Date.now()), a = state.active;
+  const fin = '<div class="ac-alertes">' + (alertes || '') + '</div>';
+  if (a) {
+    const tot = a.exercises.reduce((n, e) => n + e.sets.length, 0), ok = a.exercises.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0);
+    const rows = a.exercises.map((e) => { const n = e.sets.filter((x) => x.done).length; return ligne(exoName(e.name), n === e.sets.length && n ? '<i>fait</i>' : '<b>' + n + ' sur ' + e.sets.length + '</b>', e.name); });
+    return { couche: false, html: '<div class="ac">' + haut('Séance en cours', a.label || a.title) + soleil('data-tab="workout"', 'Reprendre', ok + ' sur ' + plural(tot, 'série', 'séries')) + liste(rows, 'data-tab="workout"') + fin + '</div>' };
+  }
+  const t0 = new Date().setHours(0, 0, 0, 0), P = weekPlan(), t = P.days.find((d) => d.today);
+  const fait = sorted().filter((w) => w.start >= t0 && !w.quick && !w.boss), lift = fait.find((w) => !isRun(w)), run = fait.find(isRun);
+  const type = testDue() ? 'test' : nextType();
+  const mode = type !== 'test' && forme(plan(type, '')).mode === 'leger' ? 'leger' : '';
+  const commencer = 'data-hold="soleil-go" data-type="' + type + '" data-mode="' + mode + '" aria-label="Commencer la séance (garde le doigt appuyé)"';
+
+  if (t.kind === 'seance' && !lift) {
+    return { couche: false, html: '<div class="ac">' + haut(auj + ', environ ' + minutes(plan(type, mode), type === 'test') + ' min' + (mode ? ', allégée' : '') + (t.run ? ', puis la course' : ''), title(type)) + soleil(commencer, 'Commencer', 'garde le doigt')
+      + soleils(P) + auProgramme(type, 1) + liste(seance(type, mode), 'data-act="prog" aria-label="Voir la séance en détail"') + autres() + fin + '</div>' };
+  }
+  // Dimanche, séance faite (ou jour de course seule) : il reste la course, que Strava enregistre.
+  if (!run && ((t.kind === 'course') || (t.run && lift))) {
+    return { couche: false, html: '<div class="ac">' + haut(auj + (lift ? ', séance faite' : ''), 'Course') + soleil('data-act="run"', 'Mes courses', 'lance Strava pour courir')
+      + '<span style="font-size:17px;font-weight:500;color:var(--soft)">Ta course arrive ici toute seule après Strava.</span>' + (lift ? '<button type="button" class="ac-plus" data-act="detail" data-id="' + esc(lift.id) + '">Revoir ta séance du jour</button>' : '<button type="button" class="ac-plus" data-act="prog">Faire une séance à la place</button>') + autres() + fin + '</div>' };
+  }
+  const n = prochaine(P), suite = n ? (n.course ? 'Course ' : '') + n.jour.toLowerCase() : '';
+  const w = lift || run;
+  if (w) {
+    const recs = w.exercises.reduce((k, e) => k + e.sets.filter((s) => s.pr).length, 0), min = Math.round((w.end - w.start) / 60e3);
+    const r0 = isRun(w) && w.exercises[0].sets[0];
+    const rows = r0 ? [ligne('Distance', '<b>' + fr(r0.d || 0) + ' km</b>'), ligne('Temps', '<b>' + dur(r0.t || 0) + '</b>')] : w.exercises.map((e) => ligne(exoName(e.name), e.sets.every((s) => s.r) ? '<b>' + e.sets.map((s) => s.r).join(', ') + '</b>' + (e.sets.some((s) => s.w) ? ' <i>' + kg(Math.max(...e.sets.map((s) => s.w || 0))) + '</i>' : '') : '<b>' + esc(e.sets.map((s) => setText(s, e.name)).join(', ')) + '</b>', e.name));
+    return { couche: true, html: '<div class="ac">' + haut(auj + (min ? ', ' + min + ' min' : ''), 'C’est fait') + (recs ? dit('Aujourd’hui', plural(recs, 'record battu', 'records battus')) : dit('Prochaine séance', suite || 'quand tu veux'))
+      + soleils(P) + liste(rows, 'data-act="detail" data-id="' + esc(w.id) + '"') + (recs && suite ? '<span style="font-size:16px;color:var(--mut);margin-top:8px">Prochaine séance ' + esc(suite) + '</span>' : '') + autres() + fin + '</div>' };
+  }
+  return { couche: true, html: '<div class="ac">' + haut(auj, 'Repos') + dit('Prochaine séance', suite || 'quand tu veux')
+    + soleils(P) + '<button type="button" class="pill glass wide ac-auj" data-act="prog-start" data-type="' + type + '" data-mode="">La faire aujourd’hui</button>' + auProgramme(type, 1) + liste(seance(type, ''), 'data-act="prog" aria-label="Voir la prochaine séance"') + autres() + fin + '</div>' };
+}
+
+Object.assign(ACTIONS, {
+  // Le maintien est fini : les deux moitiés glissent, puis la séance s'ouvre.
+  'soleil-go': (el) => {
+    if (el.classList.contains('tranche')) return;
+    el.classList.add('tranche');
+    setTimeout(() => { el.classList.remove('tranche'); ACTIONS['prog-start'](el); }, 220);
+  },
+});
