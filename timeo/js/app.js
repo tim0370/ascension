@@ -16,7 +16,7 @@ import { weekCard, lundiBanner, weekPlan, goalWord } from './semaine.js';
 import { campNow, checkCamp } from './campagne.js';
 import { monthChCard, paliersCard, duelCard, checkDuels, checkMonth, shareImage } from './defis.js';
 import { dojoView, TROIS, figStatus } from './dojo.js';
-import { addCali, maj99, maj100, caliOn } from './cali.js';
+import { addCali, maj99, maj100, maj110, caliOn } from './cali.js';
 import { capCard, ensureCap, bigGoal } from './cap.js';
 import { testCard } from './test.js';
 import { dailyQuests, streak, SHIELD_MAX, SHIELD_EVERY, feats, myTitle, titles, skins, SKINS } from './quetes.js';
@@ -275,7 +275,7 @@ function sheetUnknown() {
 const GUIDE = [
   ['S’entraîner', [
     ['menu', 'Le bouton rond', 'En bas au milieu de chaque écran. Un toucher ouvre ta séance (un anneau montre où tu en es si elle est commencée). Garde le doigt dessus : un éventail s’ouvre (Course, Progrès, Aujourd’hui, Défis, Menu). Glisse sur un choix et lâche pour y aller, lâche sur le bouton pour annuler.'],
-    caliOn() ? ['prog', 'Programme guidé', 'Ta séance de calisthénie, 45 minutes au plus, et la course le dimanche. Chaque série vise un petit cran de plus que la dernière fois.'] : ['prog', 'Programme guidé', 'Un Full Body composé pour toi chaque semaine, 45 minutes au plus, et la course le dimanche. La base revient (dips, rowing, pistol, pompes piquées), le reste complète ta semaine. Si tu rates une séance, les suivantes récupèrent le plus important. Chaque exercice a une fourchette de répétitions : quand toutes tes séries touchent le haut, l’app te propose l’étape suivante (lest, variante, descente lente). Rien ne change sans ton accord.'],
+    caliOn() ? ['prog', 'Programme guidé', 'Trois séances qui tournent (équilibre, planche, force et jambes), environ 45 minutes, et la course le dimanche. Chaque série vise un petit cran de plus que la dernière fois.'] : ['prog', 'Programme guidé', 'Un Full Body composé pour toi chaque semaine, 45 minutes au plus, et la course le dimanche. La base revient (dips, rowing, pistol, pompes piquées), le reste complète ta semaine. Si tu rates une séance, les suivantes récupèrent le plus important. Chaque exercice a une fourchette de répétitions : quand toutes tes séries touchent le haut, l’app te propose l’étape suivante (lest, variante, descente lente). Rien ne change sans ton accord.'],
     ['exos', 'Exercices', 'Dans le menu : tous les exercices de l’app avec leur animation. Cherche par nom ou choisis une famille, puis touche un exercice pour voir comment le faire, les erreurs à éviter et tes chiffres.'],
     ['plan', 'Plan de la semaine', 'Tes 7 jours remplis par l’app : séances, course du dimanche, repos. Il se refait tout seul si tu rates un jour.'],
     ['settings', 'Choisir son programme', 'Dans les Réglages : programme complet, programme débutant (3 séances faciles au poids du corps) ou sans programme (tes routines sur l’accueil).'],
@@ -1385,7 +1385,7 @@ try {
     save();
   }
 } catch (e) { console.error('v79', e); }
-try { const a = addCali(routines()), b = maj99(routines()), c = maj100(routines()); if (a || b || c) save(); } catch (e) { console.error('v99', e); }
+try { const a = addCali(routines()), b = maj99(routines()), c = maj100(routines()), d = maj110(routines()); if (a || b || c || d) save(); } catch (e) { console.error('v99', e); }
 Object.assign(ACTIONS, { figures: () => { ui.tab = 'progress'; (ui.subtab = ui.subtab || {}).progress = 2; ui.enter = true; closeSheet(); render(); window.scrollTo(0, 0); } });
 if (state.active) { ui.tab = 'workout'; keepAwake(); }
 // Animation de démarrage (soleil.js : le soleil de l'icône se fait trancher) : seulement à un vrai démarrage, jamais en pleine séance ni juste après une mise à jour.

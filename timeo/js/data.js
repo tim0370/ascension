@@ -913,6 +913,13 @@ export const WARMUP = [
 // Nouveautés affichées une fois après chaque mise à jour (la plus récente en premier).
 // À chaque version : augmenter VERSION dans ui.js et dans sw.js, puis ajouter un bloc ici.
 export const NEWS = [
+  { v: 110, complet: true, items: [
+    'Trois vraies séances qui tournent : Équilibre, Planche, Force et jambes. Fini la même à chaque fois.',
+    'Les pompes en équilibre au mur sont là : une par série, puis de plus en plus de séries à deux. But : 5 d’affilée.',
+    'Force : quand tu atteins le haut de la fourchette partout, l’app ajoute du poids et repart plus bas.',
+    'Rowing inversé sur tes nouvelles barres, deux séances sur trois.',
+    'Objectif réglé sur 3 séances par semaine, plus la course.',
+  ] },
   { v: 109, items: [
     '« Tu progresses » compare maintenant à poids égal. Avant, des dips sans lest pouvaient passer pour un gain sur des dips lestés.',
     'Si tu as changé de poids, l’app le dit, sans annoncer un faux progrès.',

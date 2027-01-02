@@ -11,7 +11,7 @@ import { state, save, exoName, measureOf, prefOf, weekGoal } from './store.js';
 import { scene, esc, plural, ui, ACTIONS, ICON, sheet, setsSummary, toast } from './ui.js';
 import { rankInfo } from './stats.js';
 import { forme, applyPains, lightWeek, monday0, predictions, whenTxt } from './forme.js';
-import { caliOn, caliList } from './cali.js';
+import { caliOn, caliList, caliAt, caliK } from './cali.js';
 
 const DAY = 86400000;
 const ORDER_DEB = ['d-haut', 'd-bas', 'd-tout'];
@@ -168,7 +168,7 @@ const ABS = ['legraise', 'hollow', 'twist'];
 const BUDGET = { '': 47, leger: 47, mini: 47, court: 30, gros: 72 };
 const FB_MAX = 7;
 const isFB = (t) => /^fb\d$/.test(t || '');
-for (let i = 1; i <= FB_MAX; i++) TYPES['fb' + i] = { get label() { const c = caliOn(); return c ? c.label : 'Full Body'; }, get desc() { const L = fbPlan('fb' + i, ''); return L.slice(0, 4).map((e) => (e.step ? STEPS[e.step].label : exoName(e.name))).join(', ').toLowerCase(); } };
+for (let i = 1; i <= FB_MAX; i++) TYPES['fb' + i] = { get label() { const c = caliOn() && caliAt(fbAt('fb' + i)); return c ? c.label : 'Full Body'; }, get desc() { const L = fbPlan('fb' + i, ''); return L.slice(0, 4).map((e) => (e.step ? STEPS[e.step].label : exoName(e.name))).join(', ').toLowerCase(); } };
 // Anciennes séances : gardées pour les noms dans l'historique.
 Object.assign(TYPES, { A: { label: 'Full Body A', slots: [] }, B: { label: 'Full Body B', slots: [] } });
 const isAB = () => !isBeginner();
@@ -211,11 +211,13 @@ function lag(k, mon) {
 // ---------- Durée à son vrai rythme ----------
 // Minutes d'une liste : installation, effort (45 s par série), repos, changements de matériel ; deux exercices enchaînés partagent leur repos.
 const restS = (e) => prefOf(e.name).rest || e.rest || 90;
+// v110 : les efforts très courts (une pompe en équilibre, trois secondes de planche) et ce qui se fait au même endroit que l'exercice d'avant.
+const EFFORT = { 'Wall Handstand Push Up': 0.2, 'Wall Handstand Push Up Negative': 0.4, 'Planche Hold (Tuck)': 0.25, 'Handstand Hold': 0.5, 'Handstand One Foot': 0.4, 'Freestanding Handstand Hold': 0.4 }, SUITE = { 'Wall Handstand Push Up Negative': 1 };
 export function modelMin(list, start) {
   let t = start === undefined ? 5 : start;
   for (let i = 0; i < list.length; i++) {
     const e = list[i], p = e.ss ? list[i + 1] : null;
-    if (p) { t += 3 + Math.max(e.sets.length, p.sets.length) * (2 + restS(p) / 60); i++; } else t += 2 + e.sets.length * (0.75 + restS(e) / 60);
+    if (p) { t += 3 + Math.max(e.sets.length, p.sets.length) * (2 + restS(p) / 60); i++; } else t += (SUITE[e.name] && i ? 0 : 2) + e.sets.length * ((EFFORT[e.name] || 0.75) + restS(e) / 60);
   }
   return t;
 }
@@ -278,7 +280,7 @@ export function weekMenu(mode, at) {
 }
 const fbAt = (type) => Math.max(0, Math.min(weekState().left - 1, (+String(type || '').slice(2) || 1) - weekState().k));
 function fbPlan(type, mode) {
-  if (caliOn()) return caliPlan(mode);
+  if (caliOn()) return caliPlan(mode, isFB(type) ? fbAt(type) : 0);
   const at = isFB(type) ? fbAt(type) : 0, S = weekMenu(mode, at)[at];
   let list = S.items.map(([k, n], i) => {
     const e = stepEntry(k, mode === 'leger' ? Math.max(1, n - 1) : n);
@@ -302,8 +304,8 @@ function fbPlan(type, mode) {
 }
 
 // v99 : la séance de calisthénie, avec les mêmes formats (courte, allégée, sans matériel) et les mêmes douleurs que le Full Body.
-function caliPlan(mode) {
-  return applyPains(caliList(mode)).map((e) => {
+function caliPlan(mode, j) {
+  return applyPains(caliList(mode, j)).map((e) => {
     if (e.swap) e = Object.assign({}, e, { cali: false, how: '', coach: '' });
     if (mode !== 'mini' || !(e.name in MINI)) return e;
     const to = MINI[e.name];
@@ -523,7 +525,7 @@ export function todayList() { return plan(testDue() ? 'test' : nextType(), ''); 
 const nSets = (list) => list.reduce((n, e) => n + e.sets.length, 0);
 // Environ 2 minutes par série (effort + repos), plus l'installation.
 export function minutes(list, test) {
-  if (!test && isAB()) return Math.max(10, Math.round((pace() * modelMin(list, list.length <= 2 || (list[0] && list[0].cali) ? 2 : 5)) / 5) * 5);
+  if (!test && isAB()) return Math.max(10, Math.round((pace() * modelMin(list, list[0] && list[0].cali ? 0 : list.length <= 2 ? 2 : 5)) / 5) * 5);
   return Math.round(((test ? 4 : 2.1) * nSets(list) + 6) / 5) * 5;
 }
 export function title(type) { return type === 'test' ? 'Re-test' : (TYPES[type] || TYPES[order()[0]]).label; }
@@ -535,7 +537,7 @@ export function progPlan(type, mode) {
   const extra = mode === 'court' ? ' · courte' : mode === 'dix' ? ' · 10 minutes' : mode === 'mini' ? ' · sans matériel' : mode === 'gros' ? ' · grosse séance' : mode === 'leger' || (!mode && lightWeek() && type !== 'test') ? ' · allégée' : '';
   return {
     title: title(type), label: title(type) + extra, exercises: list,
-    prog: { type, cycle: p.cycle, week: isAB() ? 1 : Math.min(3, weekIdx()) + 1 },
+    prog: Object.assign({ type, cycle: p.cycle, week: isAB() ? 1 : Math.min(3, weekIdx()) + 1 }, caliOn() && type !== 'test' ? { cali: caliK(isFB(type) ? fbAt(type) : 0) } : {}),
     test: type === 'test', express: mode === 'court' || mode === 'dix',
   };
 }
@@ -561,7 +563,7 @@ function weekLabel(type) {
 }
 function weekNote(type) {
   if (type === 'test') return 'Une seule série par exercice, au maximum, avec 3 minutes de repos. Tes lettres se mettent à jour.';
-  if (caliOn()) return 'La même séance à chaque fois, pour progresser sur tes trois figures : équilibre, planche et pompes en équilibre. Pour changer un exercice : onglet Séance, « Mes routines », « Calisthénie ».';
+  if (caliOn()) return 'Trois séances qui tournent : équilibre, planche, force et jambes. Pour changer un exercice : Menu, « Mes routines », « ' + title(type) + ' ».';
   if (isAB()) return 'Tes séances se complètent : c’est la semaine entière qui fait travailler tout le corps. Chaque exercice a une fourchette : monte d’une répétition à la fois. Quand toutes tes séries touchent le haut, l’app te propose l’étape suivante.';
   if (type === 'faible') { const q = weakQuality(); return 'Une fois par semaine : ta qualité la plus basse, ' + q.name.toLowerCase() + ' (' + q.letter + '). C’est elle qui fait monter ton rang le plus vite.'; }
   const wk = weekIdx();
@@ -598,8 +600,10 @@ export function whyList(type, list, f, auto) {
   const out = [];
   const wk = weekIdx();
   if (caliOn() && type !== 'test') {
-    out.push('L’équilibre et la planche passent en premier : il faut être frais pour les figures.');
-    out.push('Les pompes piquées préparent les pompes en équilibre, et le rowing équilibre toutes ces poussées.');
+    const K = caliK(isFB(type) ? fbAt(type) : 0);
+    if (K === 'A') out.push('L’équilibre passe en premier : il faut être frais pour une figure.', 'Les pompes piquées préparent tes pompes en équilibre, et le rowing inversé équilibre toutes ces poussées.');
+    else if (K === 'B') out.push('La planche passe en premier : il faut être frais pour une figure.', 'Les dips lestés construisent la force : peu de répétitions, mais lourdes. À 8 partout, l’app ajoute 2,5 kg.');
+    else out.push('Les pompes en équilibre passent en premier : une par série, bien propre, puis de plus en plus de séries à deux. But : 5 d’affilée.', 'Ensuite de la force : à chaque fois que tu atteins le haut de la fourchette, l’app ajoute du poids.');
     if (f) out.push(auto ? (lightWeek() ? 'Semaine légère : une série de moins partout.' : 'Forme ' + f.score + ' % : une série de moins partout, pour progresser sans te cramer.') : 'Forme ' + f.score + ' %' + (f.est ? ' (estimée)' : '') + ' : séance normale.');
     if (list.some((e) => e.swap)) out.push('Des exercices sont remplacés à cause de la douleur que tu as signalée.');
     out.push('Chaque série vise un petit cran de plus que la dernière fois : une à cinq secondes, ou une répétition.');

@@ -1,6 +1,6 @@
 // Tout ce qui concerne une séance : routines, échauffement, vue d'ensemble, exercice en grand,
 // repos, choix et fiche d'un exercice, modification d'une routine ou d'une séance passée, bilan de fin.
-import { CALI, caliOn, caliPrep } from './cali.js';
+import { caliOn, caliPrep } from './cali.js';
 import { EXOS, FICHES, WARMUP, GROUPES, AKA } from './data.js';
 import { soleils, weekCard } from './semaine.js';
 import { figure } from './anim.js';
@@ -130,6 +130,7 @@ export function startWorkout(id, opts) {
     // v98 : consignes, repos et objectifs écrits dans la routine (calisthénie).
     routine.exercises.forEach((e, i) => {
       const x = a.exercises[i];
+      if (e.ss && i < routine.exercises.length - 1) x.ss = true;
       if (routine.fixed) { caliPrep(x, Object.assign({}, e, { sets: e.sets.slice(0, x.sets.length) })); return; }
       if (e.how) x.how = e.how;
       if (e.rest) x.rest = e.rest;
@@ -636,6 +637,12 @@ function saveEditor() {
     const exercises = draft.exercises.map((e) => ({ name: e.name, sets: e.sets.map((s) => ({ r: s.r || 0, w: s.w || 0, t: s.t || 0 })) }));
     const list = routines();
     const r = id && list.find((x) => x.id === id);
+    // v110 : les consignes, le repos et l'enchaînement écrits dans la routine restent quand on la modifie.
+    if (r) exercises.forEach((e, i) => {
+      const k = r.exercises.findIndex((x) => x.name === e.name), o = r.exercises[k]; if (!o) return;
+      for (const c of ['how', 'coach', 'rest']) if (o[c]) e[c] = o[c];
+      if (o.ss && r.exercises[k + 1] && exercises[i + 1] && r.exercises[k + 1].name === exercises[i + 1].name) e.ss = true;
+    });
     if (r) { r.label = label; r.exercises = exercises; } else list.push({ id: 'rt' + Date.now(), title: label, label, exercises });
     save(); closeSheet(); render(); toast('Routine enregistrée');
     return;
@@ -691,7 +698,7 @@ async function finishWorkout() {
   const w = { id: 'a' + a.start, title: a.title, start: a.start, end: Date.now(), exercises };
   if (a.prog) w.prog = a.prog;
   // Durée calculée pour les séries vraiment faites : comparée à la vraie durée, elle donne son rythme (pace).
-  if (a.prog && /^fb/.test(a.prog.type)) w.mod = Math.round(modelMin(a.exercises.map((e) => ({ name: e.name, rest: e.rest, ss: e.ss, sets: e.sets.filter((s) => s.done) })).filter((e) => e.sets.length), a.title === CALI.title ? 2 : 5));
+  if (a.prog && /^fb/.test(a.prog.type)) w.mod = Math.round(modelMin(a.exercises.map((e) => ({ name: e.name, rest: e.rest, ss: e.ss, sets: e.sets.filter((s) => s.done) })).filter((e) => e.sets.length), a.prog.cali ? 0 : 5));
   if (a.p30) { w.p30 = a.p30; w.quick = true; }
   if (a.prog && !a.test) {
     const duels = a.exercises.flatMap((e) => e.sets.filter((x) => x.done && x.gh !== undefined));

@@ -59,7 +59,8 @@ function spread(cand, k, last) {
     if (acc.length === k) {
       const idx = (last >= 0 ? [last] : []).concat(acc.map((d) => d.i));
       const g = []; for (let j = 1; j < idx.length; j++) g.push(idx[j] - idx[j - 1]);
-      const s = [g.length ? Math.min(...g) : 7, -g.filter((x) => x === 1).length, -acc.reduce((n, d) => n + d.i, 0)];
+      const s = [Math.min(state.settings.noProg ? 7 : 2, g.length ? Math.min(...g) : 7), // v110 : avec le programme, deux jours d'écart suffisent, puis le plus tôt
+        -g.filter((x) => x === 1).length, -acc.reduce((n, d) => n + d.i, 0)];
       if (!bs || s[0] > bs[0] || (s[0] === bs[0] && (s[1] > bs[1] || (s[1] === bs[1] && s[2] > bs[2])))) { bs = s; best = acc.slice(); }
       return;
     }

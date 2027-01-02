@@ -10,7 +10,7 @@ export const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
 export const toNum = (v) => parseFloat(String(v).replace(',', '.')) || 0;
 
 // Numéro de version affiché dans les réglages. À augmenter avec VERSION dans sw.js et NEWS dans data.js.
-export const VERSION = 109;
+export const VERSION = 110;
 // Vrai quand l'app est ouverte à l'ancienne adresse, à côté du Drengr de sa sœur (…/ascension/timeo/).
 export const chezElle = location.pathname.includes('/ascension/timeo/');
 
